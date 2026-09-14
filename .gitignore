@@ -1,0 +1,54 @@
+# =============================
+# Face model files & reference photos (large files, not committed)
+# =============================
+models/
+
+# =============================
+# Java / Maven (backend)
+# =============================
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.logs
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# =============================
+# Spring Boot
+# =============================
+application-local.properties
+application-prod.properties
+
+# =============================
+# Node / Vue (frontend)
+# =============================
+node_modules/
+dist/
+.vite/
+*.local
+
+# =============================
+# Environment & secrets
+# =============================
+.env
+.env.*
+!.env.example
+
+# =============================
+# IDE & OS
+# =============================
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# =============================
+# H2 persisted DB files (if switched to file-based)
+# =============================
+*.db
+*.mv.db
+*.trace.db
