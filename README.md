@@ -45,8 +45,10 @@ smartattendance/
 ## Setup
 
 ### Prerequisites
-- Java 17+
-- Maven 3.8+
+- **Java 21** (LTS) — required. Java 24+ breaks Lombok annotation processing.
+  Install via Homebrew: `brew install openjdk@21`
+  Then add to your shell profile: `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`
+- Maven 3.8+ (or use the included `./mvnw` wrapper)
 - Node.js 18+
 - A pretrained face model (OpenFace or ArcFace — see BUILD_PLAN.md Phase 6)
 
