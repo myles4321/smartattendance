@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import HealthCheck from '../views/HealthCheck.vue'
+import LoginView from '../views/LoginView.vue'
+import AdminDashboard from '../views/admin/AdminDashboard.vue'
 
 const routes = [
   {
@@ -8,8 +10,18 @@ const routes = [
     name: 'health',
     component: HealthCheck,
   },
-  // Routes for future phases will be added here:
-  // Phase 2: /login, /admin/dashboard
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+    meta: { guestOnly: true },
+  },
+  {
+    path: '/admin/dashboard',
+    name: 'admin-dashboard',
+    component: AdminDashboard,
+    meta: { requiresAuth: true, role: 'ADMIN' },
+  },
   // Phase 3: /invite/:token, /lecturer/dashboard
   // Phase 5: /sessions/:sessionId/live
   // Phase 7: /checkin/:token (public)
@@ -20,14 +32,22 @@ const router = createRouter({
   routes,
 })
 
-// Navigation guard — will be expanded in Phase 2 with real auth checks
 router.beforeEach((to) => {
   const authStore = useAuthStore()
-  const publicRoutes = ['health', 'checkin', 'accept-invite']
 
-  if (!publicRoutes.includes(to.name) && !authStore.isAuthenticated) {
-    // Redirect to login once the login page exists (Phase 2)
-    // For Phase 0, allow all navigation so we can test freely
+  // Already logged in — redirect away from login page to role dashboard
+  if (to.meta.guestOnly && authStore.isAuthenticated) {
+    if (authStore.isAdmin) return { name: 'admin-dashboard' }
+  }
+
+  // Protected route — must be authenticated
+  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+    return { name: 'login' }
+  }
+
+  // Role check — user doesn't have the required role
+  if (to.meta.role && authStore.role !== to.meta.role) {
+    return { name: 'login' }
   }
 })
 

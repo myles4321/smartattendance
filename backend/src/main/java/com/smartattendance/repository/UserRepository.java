@@ -14,4 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByInviteToken(String inviteToken);
 
     List<User> findByRole(UserRole role);
+
+    long countByRole(UserRole role);
 }
