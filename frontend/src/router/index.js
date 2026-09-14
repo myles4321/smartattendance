@@ -3,6 +3,9 @@ import { useAuthStore } from '../stores/auth.js'
 import HealthCheck from '../views/HealthCheck.vue'
 import LoginView from '../views/LoginView.vue'
 import AdminDashboard from '../views/admin/AdminDashboard.vue'
+import InviteLecturerView from '../views/admin/InviteLecturerView.vue'
+import AcceptInviteView from '../views/AcceptInviteView.vue'
+import LecturerDashboard from '../views/lecturer/LecturerDashboard.vue'
 
 const routes = [
   {
@@ -16,13 +19,33 @@ const routes = [
     component: LoginView,
     meta: { guestOnly: true },
   },
+  // ── Admin ──
   {
     path: '/admin/dashboard',
     name: 'admin-dashboard',
     component: AdminDashboard,
     meta: { requiresAuth: true, role: 'ADMIN' },
   },
-  // Phase 3: /invite/:token, /lecturer/dashboard
+  {
+    path: '/admin/lecturers',
+    name: 'admin-lecturers',
+    component: InviteLecturerView,
+    meta: { requiresAuth: true, role: 'ADMIN' },
+  },
+  // ── Invite (public) ──
+  {
+    path: '/invite/:token',
+    name: 'accept-invite',
+    component: AcceptInviteView,
+    meta: { guestOnly: true },
+  },
+  // ── Lecturer ──
+  {
+    path: '/lecturer/dashboard',
+    name: 'lecturer-dashboard',
+    component: LecturerDashboard,
+    meta: { requiresAuth: true, role: 'LECTURER' },
+  },
   // Phase 5: /sessions/:sessionId/live
   // Phase 7: /checkin/:token (public)
 ]
@@ -35,9 +58,10 @@ const router = createRouter({
 router.beforeEach((to) => {
   const authStore = useAuthStore()
 
-  // Already logged in — redirect away from login page to role dashboard
+  // Already logged in — redirect away from guest-only pages to the right dashboard
   if (to.meta.guestOnly && authStore.isAuthenticated) {
     if (authStore.isAdmin) return { name: 'admin-dashboard' }
+    if (authStore.isLecturer) return { name: 'lecturer-dashboard' }
   }
 
   // Protected route — must be authenticated

@@ -5,10 +5,14 @@ import com.smartattendance.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+// Force a fresh application context so seeder count assertions aren't affected
+// by users created in other test classes (e.g., InviteControllerTest).
 @SpringBootTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class DataSeederTest {
 
     @Autowired UserRepository userRepository;

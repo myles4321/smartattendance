@@ -74,8 +74,7 @@ async function handleLogin() {
     if (data.role === 'ADMIN') {
       router.push({ name: 'admin-dashboard' })
     } else {
-      // Lecturer dashboard — added in Phase 3
-      router.push({ name: 'health' })
+      router.push({ name: 'lecturer-dashboard' })
     }
   } catch (err) {
     const status = err.response?.status

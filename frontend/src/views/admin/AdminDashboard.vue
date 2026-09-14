@@ -11,6 +11,13 @@
     </header>
 
     <main class="dashboard-main">
+      <nav class="quick-nav">
+        <router-link :to="{ name: 'admin-lecturers' }" class="nav-card">
+          <span class="nav-icon">👨‍🏫</span>
+          <span>Manage Lecturers</span>
+        </router-link>
+      </nav>
+
       <div v-if="loading" class="stats-grid">
         <div v-for="n in 3" :key="n" class="stat-card skeleton"></div>
       </div>
@@ -135,7 +142,39 @@ onMounted(fetchStats)
   max-width: 900px;
   margin: 2.5rem auto;
   padding: 0 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
 }
+
+.quick-nav {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.nav-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 0.7rem 1.2rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+  text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.nav-card:hover {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
+  color: #4f46e5;
+}
+
+.nav-icon { font-size: 1.1rem; }
 
 .stats-grid {
   display: grid;

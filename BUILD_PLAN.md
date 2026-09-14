@@ -180,7 +180,7 @@ Create `DataSeeder.java` with `@Component` + `CommandLineRunner`. Seed on startu
 
 ---
 
-## Phase 3 — Lecturer Invite & Auth
+## Phase 3 — Lecturer Invite & Auth ✅
 **Deliverable:** Admin creates an invite link; lecturer opens it, sets password, logs in, sees courses.
 
 **Backend:**
