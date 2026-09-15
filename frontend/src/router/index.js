@@ -6,6 +6,8 @@ import AdminDashboard from '../views/admin/AdminDashboard.vue'
 import InviteLecturerView from '../views/admin/InviteLecturerView.vue'
 import AcceptInviteView from '../views/AcceptInviteView.vue'
 import LecturerDashboard from '../views/lecturer/LecturerDashboard.vue'
+import CourseDetailView from '../views/lecturer/CourseDetailView.vue'
+import SessionDetailView from '../views/lecturer/SessionDetailView.vue'
 
 const routes = [
   {
@@ -46,7 +48,19 @@ const routes = [
     component: LecturerDashboard,
     meta: { requiresAuth: true, role: 'LECTURER' },
   },
-  // Phase 5: /sessions/:sessionId/live
+  {
+    path: '/lecturer/courses/:courseId',
+    name: 'course-detail',
+    component: CourseDetailView,
+    meta: { requiresAuth: true, role: 'LECTURER' },
+  },
+  {
+    path: '/lecturer/sessions/:sessionId',
+    name: 'session-detail',
+    component: SessionDetailView,
+    meta: { requiresAuth: true, role: 'LECTURER' },
+  },
+  // Phase 5: /lecturer/sessions/:sessionId/live (active session + QR)
   // Phase 7: /checkin/:token (public)
 ]
 

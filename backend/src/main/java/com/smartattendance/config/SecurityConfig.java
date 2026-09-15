@@ -40,8 +40,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/checkin/**").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
-                // Role-scoped — must have ADMIN authority
+                // Role-scoped — must have the matching authority
                 .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                .requestMatchers("/api/lecturer/**").hasAuthority("LECTURER")
                 // Everything else requires any valid token
                 .anyRequest().authenticated()
             )

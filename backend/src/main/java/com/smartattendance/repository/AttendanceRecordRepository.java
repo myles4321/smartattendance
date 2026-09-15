@@ -2,6 +2,8 @@ package com.smartattendance.repository;
 
 import com.smartattendance.model.AttendanceRecord;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -10,4 +12,10 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     List<AttendanceRecord> findBySessionId(Long sessionId);
 
     boolean existsBySessionIdAndStudentId(Long sessionId, Long studentId);
+
+    long countBySessionId(Long sessionId);
+
+    // Returns [sessionId, count] pairs for all given sessions — avoids N+1 in session list
+    @Query("SELECT r.session.id, COUNT(r) FROM AttendanceRecord r WHERE r.session.id IN :sessionIds GROUP BY r.session.id")
+    List<Object[]> countBySessionIdIn(@Param("sessionIds") List<Long> sessionIds);
 }

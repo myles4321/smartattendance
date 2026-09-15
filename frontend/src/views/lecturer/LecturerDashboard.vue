@@ -28,10 +28,16 @@
       </div>
 
       <div v-else class="courses-grid">
-        <div v-for="course in courses" :key="course.id" class="course-card">
+        <router-link
+          v-for="course in courses"
+          :key="course.id"
+          :to="{ name: 'course-detail', params: { courseId: course.id }, query: { name: course.name, code: course.courseCode } }"
+          class="course-card"
+        >
           <span class="course-code-badge">{{ course.courseCode }}</span>
           <h3 class="course-name">{{ course.name }}</h3>
-        </div>
+          <span class="view-link">View course →</span>
+        </router-link>
       </div>
     </main>
   </div>
@@ -137,6 +143,8 @@ onMounted(fetchCourses)
 }
 
 .course-card {
+  display: block;
+  text-decoration: none;
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
@@ -147,6 +155,10 @@ onMounted(fetchCourses)
 
 .course-card:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.course-card:hover .view-link {
+  color: #4f46e5;
 }
 
 .course-code-badge {
@@ -164,7 +176,13 @@ onMounted(fetchCourses)
   font-size: 1rem;
   font-weight: 600;
   color: #111827;
-  margin: 0;
+  margin: 0 0 0.6rem;
+}
+
+.view-link {
+  font-size: 0.8rem;
+  color: #9ca3af;
+  transition: color 0.15s;
 }
 
 /* Skeleton */
