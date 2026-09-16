@@ -8,6 +8,7 @@ import AcceptInviteView from '../views/AcceptInviteView.vue'
 import LecturerDashboard from '../views/lecturer/LecturerDashboard.vue'
 import CourseDetailView from '../views/lecturer/CourseDetailView.vue'
 import SessionDetailView from '../views/lecturer/SessionDetailView.vue'
+import ActiveSessionView from '../views/lecturer/ActiveSessionView.vue'
 
 const routes = [
   {
@@ -60,7 +61,12 @@ const routes = [
     component: SessionDetailView,
     meta: { requiresAuth: true, role: 'LECTURER' },
   },
-  // Phase 5: /lecturer/sessions/:sessionId/live (active session + QR)
+  {
+    path: '/lecturer/sessions/:sessionId/active',
+    name: 'active-session',
+    component: ActiveSessionView,
+    meta: { requiresAuth: true, role: 'LECTURER' },
+  },
   // Phase 7: /checkin/:token (public)
 ]
 

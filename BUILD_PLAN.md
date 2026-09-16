@@ -208,7 +208,7 @@ Create `DataSeeder.java` with `@Component` + `CommandLineRunner`. Seed on startu
 
 ---
 
-## Phase 4 — Course & Student Views
+## Phase 4 — Course & Student Views ✅
 **Deliverable:** Lecturer can browse a course, see enrolled students, and see (empty) session history.
 
 **Backend:**
@@ -226,7 +226,7 @@ Create `DataSeeder.java` with `@Component` + `CommandLineRunner`. Seed on startu
 
 ---
 
-## Phase 5 — Attendance Sessions & QR Code Generation
+## Phase 5 — Attendance Sessions & QR Code Generation ✅
 **Deliverable:** Lecturer starts a session, a scannable QR code appears on screen.
 
 **Backend:**

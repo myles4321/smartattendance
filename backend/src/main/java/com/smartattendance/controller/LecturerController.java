@@ -1,6 +1,9 @@
 package com.smartattendance.controller;
 
 import com.smartattendance.dto.CourseSummary;
+import com.smartattendance.dto.CreateSessionRequest;
+import com.smartattendance.dto.SessionDetailDto;
+import com.smartattendance.dto.SessionReportDto;
 import com.smartattendance.dto.SessionSummary;
 import com.smartattendance.dto.StudentSummary;
 import com.smartattendance.model.AttendanceSession;
@@ -11,12 +14,20 @@ import com.smartattendance.repository.AttendanceSessionRepository;
 import com.smartattendance.repository.FaceProfileRepository;
 import com.smartattendance.repository.LecturerCourseAssignmentRepository;
 import com.smartattendance.repository.StudentRepository;
+import com.smartattendance.service.AttendanceSessionService;
+import com.smartattendance.service.QRCodeService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,6 +46,8 @@ public class LecturerController {
     private final FaceProfileRepository faceProfileRepository;
     private final AttendanceSessionRepository sessionRepository;
     private final AttendanceRecordRepository recordRepository;
+    private final AttendanceSessionService sessionService;
+    private final QRCodeService qrCodeService;
 
     @GetMapping("/courses")
     public List<CourseSummary> getMyCourses(@AuthenticationPrincipal User lecturer) {
@@ -104,6 +117,55 @@ public class LecturerController {
                         (int) totalEnrolled))
                 .toList();
     }
+
+    // ── Session Management ───────────────────────────────────────────────────
+
+    @PostMapping("/courses/{courseId}/sessions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SessionDetailDto startSession(
+            @PathVariable Long courseId,
+            @RequestBody @Valid CreateSessionRequest request,
+            @AuthenticationPrincipal User lecturer) {
+        verifyLecturerOwnsCourse(lecturer.getId(), courseId);
+        AttendanceSession session = sessionService.createSession(courseId, request.classDate(), lecturer.getId());
+        return SessionDetailDto.from(session);
+    }
+
+    @GetMapping("/sessions/{sessionId}/qr")
+    public ResponseEntity<byte[]> getSessionQrCode(
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal User lecturer) {
+        AttendanceSession session = sessionService.getSession(sessionId, lecturer.getId());
+        byte[] png = qrCodeService.generateQRCode(session.getQrToken());
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .body(png);
+    }
+
+    @PostMapping("/sessions/{sessionId}/close")
+    public SessionDetailDto closeSession(
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal User lecturer) {
+        AttendanceSession session = sessionService.closeSession(sessionId, lecturer.getId());
+        return SessionDetailDto.from(session);
+    }
+
+    @GetMapping("/sessions/{sessionId}")
+    public SessionDetailDto getSession(
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal User lecturer) {
+        AttendanceSession session = sessionService.getSession(sessionId, lecturer.getId());
+        return SessionDetailDto.from(session);
+    }
+
+    @GetMapping("/sessions/{sessionId}/report")
+    public SessionReportDto getSessionReport(
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal User lecturer) {
+        return sessionService.getReport(sessionId, lecturer.getId());
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
 
     // Throws 403 if the lecturer is not assigned to the given course
     private void verifyLecturerOwnsCourse(Long lecturerId, Long courseId) {

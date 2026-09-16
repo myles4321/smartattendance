@@ -18,4 +18,8 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     // Returns [sessionId, count] pairs for all given sessions — avoids N+1 in session list
     @Query("SELECT r.session.id, COUNT(r) FROM AttendanceRecord r WHERE r.session.id IN :sessionIds GROUP BY r.session.id")
     List<Object[]> countBySessionIdIn(@Param("sessionIds") List<Long> sessionIds);
+
+    // Eagerly fetches student so callers can read name/studentId without an open session
+    @Query("SELECT r FROM AttendanceRecord r JOIN FETCH r.student WHERE r.session.id = :sessionId")
+    List<AttendanceRecord> findBySessionIdWithStudent(@Param("sessionId") Long sessionId);
 }

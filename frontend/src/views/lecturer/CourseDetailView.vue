@@ -80,12 +80,9 @@
       <section v-if="activeTab === 'sessions'" class="card">
         <div class="card-header">
           <h2>Attendance Sessions</h2>
-          <div class="start-session-wrap">
-            <button class="start-session-button" disabled>
-              + Start New Session
-            </button>
-            <span class="start-session-hint">Available in the next update</span>
-          </div>
+          <button class="start-session-button" @click="showModal = true">
+            + Start New Session
+          </button>
         </div>
 
         <div v-if="sessionsLoading" class="table-skeleton">
@@ -110,7 +107,12 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="session in sessions" :key="session.id">
+            <tr
+              v-for="session in sessions"
+              :key="session.id"
+              class="clickable-row"
+              @click="navigateToSession(session)"
+            >
               <td>{{ formatDate(session.classDate) }}</td>
               <td>{{ session.presentCount }} / {{ session.totalEnrolled }}</td>
               <td>
@@ -123,11 +125,40 @@
         </table>
       </section>
     </main>
+
+    <!-- Start New Session modal -->
+    <div v-if="showModal" class="modal-backdrop" @click.self="closeModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h2 id="modal-title" class="modal-title">Start New Session</h2>
+
+        <label class="field-label" for="classDate">Class date</label>
+        <input
+          id="classDate"
+          v-model="modalDate"
+          type="date"
+          class="date-input"
+          :max="maxDate"
+        />
+
+        <div v-if="modalError" class="modal-error" role="alert">{{ modalError }}</div>
+
+        <div class="modal-actions">
+          <button class="modal-cancel" @click="closeModal">Cancel</button>
+          <button
+            class="modal-submit"
+            :disabled="modalSubmitting || !modalDate"
+            @click="submitSession"
+          >
+            {{ modalSubmitting ? 'Starting…' : 'Start Session' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth.js'
 import api from '../../services/api.js'
@@ -153,6 +184,45 @@ const sessions = ref([])
 const sessionsLoading = ref(true)
 const sessionsError = ref(false)
 
+// Start New Session modal
+const showModal = ref(false)
+const modalDate = ref(todayIso())
+const modalSubmitting = ref(false)
+const modalError = ref('')
+
+// Prevent scheduling sessions in the future beyond today — sensible default
+const maxDate = computed(() => todayIso())
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function closeModal() {
+  showModal.value = false
+  modalDate.value = todayIso()
+  modalError.value = ''
+}
+
+async function submitSession() {
+  modalSubmitting.value = true
+  modalError.value = ''
+  try {
+    const { data } = await api.post(`/lecturer/courses/${courseId}/sessions`, {
+      classDate: modalDate.value,
+    })
+    closeModal()
+    router.push({ name: 'active-session', params: { sessionId: data.id } })
+  } catch (err) {
+    if (err.response?.status === 409) {
+      modalError.value = 'A session already exists for this date. Choose a different date.'
+    } else {
+      modalError.value = 'Failed to start session. Please try again.'
+    }
+  } finally {
+    modalSubmitting.value = false
+  }
+}
+
 async function fetchStudents() {
   studentsLoading.value = true
   studentsError.value = false
@@ -177,6 +247,11 @@ async function fetchSessions() {
   } finally {
     sessionsLoading.value = false
   }
+}
+
+function navigateToSession(session) {
+  const name = session.status === 'OPEN' ? 'active-session' : 'session-detail'
+  router.push({ name, params: { sessionId: session.id } })
 }
 
 function formatDate(dateStr) {
@@ -344,13 +419,6 @@ onMounted(() => {
   border-radius: 999px;
 }
 
-.start-session-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
-}
-
 .start-session-button {
   padding: 0.45rem 1rem;
   background: #4f46e5;
@@ -359,14 +427,106 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 0.875rem;
   font-weight: 500;
-  cursor: not-allowed;
-  opacity: 0.5;
+  cursor: pointer;
+  transition: background 0.15s;
 }
 
-.start-session-hint {
-  font-size: 0.72rem;
-  color: #9ca3af;
+.start-session-button:hover { background: #4338ca; }
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
 }
+
+.modal {
+  background: #fff;
+  border-radius: 10px;
+  padding: 1.75rem;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+.modal-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0 0 1.25rem;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.date-input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: #111827;
+  box-sizing: border-box;
+}
+
+.date-input:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+}
+
+.modal-error {
+  margin-top: 0.75rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.modal-cancel {
+  padding: 0.5rem 1rem;
+  background: none;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  color: #374151;
+  cursor: pointer;
+}
+.modal-cancel:hover { background: #f9fafb; }
+
+.modal-submit {
+  padding: 0.5rem 1.1rem;
+  background: #4f46e5;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.modal-submit:hover:not(:disabled) { background: #4338ca; }
+.modal-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Table */
 .data-table {
@@ -393,6 +553,9 @@ onMounted(() => {
 }
 
 .data-table tr:last-child td { border-bottom: none; }
+
+.clickable-row { cursor: pointer; }
+.clickable-row:hover td { background: #f9fafb; }
 
 .mono-cell {
   font-family: ui-monospace, monospace;
