@@ -19,4 +19,15 @@ public interface FaceProfileRepository extends JpaRepository<FaceProfile, Long> 
     // Returns only the student IDs that have a face profile — avoids N+1 in the student list
     @Query("SELECT fp.student.id FROM FaceProfile fp WHERE fp.student.id IN :studentIds")
     Set<Long> findStudentIdsWithProfileIn(@Param("studentIds") List<Long> studentIds);
+
+    // Loads all profiles with computed embeddings for students in a given course.
+    // JOIN FETCH ensures student.id is accessible outside a transaction (open-in-view=false).
+    @Query("""
+            SELECT fp FROM FaceProfile fp
+            JOIN FETCH fp.student s
+            WHERE s.course.id = :courseId
+              AND fp.embeddingJson IS NOT NULL
+              AND fp.embeddingJson <> ''
+            """)
+    List<FaceProfile> findByCourseIdWithEmbedding(@Param("courseId") Long courseId);
 }

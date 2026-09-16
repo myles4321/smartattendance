@@ -259,7 +259,7 @@ Create `DataSeeder.java` with `@Component` + `CommandLineRunner`. Seed on startu
 
 ---
 
-## Phase 6 — Face Recognition Module
+## Phase 6 — Face Recognition Module ✅
 **Deliverable:** Backend can take a face photo, extract an embedding, and correctly match it against enrolled students.
 
 This is the hardest phase. Build and test it completely in isolation before wiring it into any endpoint.

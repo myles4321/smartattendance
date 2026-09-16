@@ -1,16 +1,27 @@
 package com.smartattendance.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartattendance.model.*;
 import com.smartattendance.model.enums.UserRole;
 import com.smartattendance.model.enums.UserStatus;
+import com.smartattendance.recognition.FaceDetector;
+import com.smartattendance.recognition.FaceEmbeddingExtractor;
 import com.smartattendance.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bytedeco.javacpp.BytePointer;
+import org.bytedeco.opencv.opencv_core.Mat;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
+
+import static org.bytedeco.opencv.global.opencv_core.CV_8UC1;
+import static org.bytedeco.opencv.global.opencv_imgcodecs.IMREAD_COLOR;
+import static org.bytedeco.opencv.global.opencv_imgcodecs.imdecode;
 
 @Component
 @RequiredArgsConstructor
@@ -23,6 +34,9 @@ public class DataSeeder implements CommandLineRunner {
     private final StudentRepository studentRepository;
     private final FaceProfileRepository faceProfileRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FaceDetector faceDetector;
+    private final FaceEmbeddingExtractor faceEmbeddingExtractor;
+    private final ObjectMapper objectMapper;
 
     @Override
     public void run(String... args) {
@@ -43,6 +57,82 @@ public class DataSeeder implements CommandLineRunner {
         seedStudents(dataStructures);
 
         log.info("Seed data complete: 1 admin, 2 lecturers, 2 courses, 20 students, 20 face profiles.");
+
+        computeEmbeddings();
+    }
+
+    /**
+     * Computes and stores face embeddings for all seeded students whose reference photo exists.
+     * Skipped entirely if the face recognition models are not loaded (graceful degradation).
+     */
+    private void computeEmbeddings() {
+        if (!faceDetector.isAvailable() || !faceEmbeddingExtractor.isAvailable()) {
+            log.info("Face recognition models not loaded — skipping embedding computation. " +
+                     "Add model files to the models/ directory to enable this.");
+            return;
+        }
+
+        List<FaceProfile> profiles = faceProfileRepository.findAll();
+        int computed = 0;
+        int skipped  = 0;
+
+        for (FaceProfile profile : profiles) {
+            if (profile.getReferenceImagePath() == null || profile.getReferenceImagePath().isBlank()) {
+                skipped++;
+                continue;
+            }
+
+            File imageFile = new File(profile.getReferenceImagePath());
+            if (!imageFile.exists()) {
+                log.debug("Reference image not found for student {} at '{}' — skipping.",
+                        profile.getStudent().getId(), profile.getReferenceImagePath());
+                skipped++;
+                continue;
+            }
+
+            try {
+                byte[] imageBytes = Files.readAllBytes(imageFile.toPath());
+                BytePointer ptr = new BytePointer(imageBytes);
+                Mat rawData = new Mat(1, imageBytes.length, CV_8UC1, ptr);
+                Mat image = imdecode(rawData, IMREAD_COLOR);
+                rawData.release();
+
+                if (image.empty()) {
+                    log.warn("Could not decode reference image for student {} — skipping.",
+                            profile.getStudent().getId());
+                    skipped++;
+                    continue;
+                }
+
+                Mat face = faceDetector.detectAndCrop(image);
+                image.release();
+
+                if (face == null) {
+                    log.warn("No face detected in reference image for student {} — skipping.",
+                            profile.getStudent().getId());
+                    skipped++;
+                    continue;
+                }
+
+                float[] embedding;
+                try {
+                    embedding = faceEmbeddingExtractor.extractEmbedding(face);
+                } finally {
+                    face.release();
+                }
+
+                profile.setEmbeddingJson(objectMapper.writeValueAsString(embedding));
+                faceProfileRepository.save(profile);
+                computed++;
+
+            } catch (Exception e) {
+                log.warn("Failed to compute embedding for student {}",
+                        profile.getStudent().getId(), e);
+                skipped++;
+            }
+        }
+
+        log.info("Embedding computation complete: {} computed, {} skipped.", computed, skipped);
     }
 
     private void seedAdmin() {
