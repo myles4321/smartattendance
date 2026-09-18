@@ -346,7 +346,7 @@ On application startup, for each `Student` with a `FaceProfile.referenceImagePat
 
 ---
 
-## Phase 7 — Student Check-in Flow
+## Phase 7 — Student Check-in Flow ✅
 **Deliverable:** Student scans QR on phone, camera opens, face is captured, they're marked present.
 
 **Backend (these endpoints are permitted without auth — already configured in Phase 2 SecurityConfig):**

@@ -9,6 +9,7 @@ import LecturerDashboard from '../views/lecturer/LecturerDashboard.vue'
 import CourseDetailView from '../views/lecturer/CourseDetailView.vue'
 import SessionDetailView from '../views/lecturer/SessionDetailView.vue'
 import ActiveSessionView from '../views/lecturer/ActiveSessionView.vue'
+import CheckInView from '../views/CheckInView.vue'
 
 const routes = [
   {
@@ -67,7 +68,12 @@ const routes = [
     component: ActiveSessionView,
     meta: { requiresAuth: true, role: 'LECTURER' },
   },
-  // Phase 7: /checkin/:token (public)
+  // ── Check-in (public — no auth required) ──
+  {
+    path: '/checkin/:token',
+    name: 'checkin',
+    component: CheckInView,
+  },
 ]
 
 const router = createRouter({

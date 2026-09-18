@@ -12,8 +12,6 @@ import java.util.Optional;
 
 public interface AttendanceSessionRepository extends JpaRepository<AttendanceSession, Long> {
 
-    Optional<AttendanceSession> findByQrToken(String qrToken);
-
     List<AttendanceSession> findByCourseIdOrderByClassDateDesc(Long courseId);
 
     // Duplicate-session guard — used before creating a new session for this course+date
@@ -28,4 +26,9 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
     Optional<AttendanceSession> findByIdAndCreatedByIdWithCourse(
             @Param("id") Long id,
             @Param("lecturerId") Long lecturerId);
+
+    // Public check-in lookup — eagerly fetches course so CheckInService can read name/id
+    // without an open transaction (open-in-view=false)
+    @Query("SELECT s FROM AttendanceSession s JOIN FETCH s.course WHERE s.qrToken = :token")
+    Optional<AttendanceSession> findByQrTokenWithCourse(@Param("token") String token);
 }
