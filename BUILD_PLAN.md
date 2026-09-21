@@ -403,7 +403,7 @@ On response:
 
 ---
 
-## Phase 8 — Attendance Dashboard & Manual Override
+## Phase 8 — Attendance Dashboard & Manual Override ✅
 **Deliverable:** Lecturer can see present/absent per session, correct mistakes, export CSV.
 
 **Backend:**

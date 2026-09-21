@@ -8,7 +8,13 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "attendance_records")
+@Table(
+        name = "attendance_records",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uq_attendance_session_student",
+                columnNames = {"session_id", "student_id"}
+        )
+)
 @Getter
 @Setter
 @NoArgsConstructor

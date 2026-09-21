@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.jpa.repository.Modifying;
+
 import java.util.List;
 
 public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, Long> {
@@ -22,4 +24,11 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     // Eagerly fetches student so callers can read name/studentId without an open session
     @Query("SELECT r FROM AttendanceRecord r JOIN FETCH r.student WHERE r.session.id = :sessionId")
     List<AttendanceRecord> findBySessionIdWithStudent(@Param("sessionId") Long sessionId);
+
+    // JPQL DELETE avoids the JPA select-then-delete behaviour of derived delete methods
+    @Modifying
+    @Query("DELETE FROM AttendanceRecord r WHERE r.session.id = :sessionId AND r.student.id = :studentId")
+    void deleteBySessionIdAndStudentId(
+            @Param("sessionId") Long sessionId,
+            @Param("studentId") Long studentId);
 }

@@ -2,10 +2,13 @@ package com.smartattendance.controller;
 
 import com.smartattendance.dto.CourseSummary;
 import com.smartattendance.dto.CreateSessionRequest;
+import com.smartattendance.dto.OverrideRequest;
 import com.smartattendance.dto.SessionDetailDto;
 import com.smartattendance.dto.SessionReportDto;
 import com.smartattendance.dto.SessionSummary;
 import com.smartattendance.dto.StudentSummary;
+import com.smartattendance.export.ReportExporter;
+import com.smartattendance.export.ReportExporterFactory;
 import com.smartattendance.model.AttendanceSession;
 import com.smartattendance.model.Student;
 import com.smartattendance.model.User;
@@ -16,8 +19,10 @@ import com.smartattendance.repository.LecturerCourseAssignmentRepository;
 import com.smartattendance.repository.StudentRepository;
 import com.smartattendance.service.AttendanceSessionService;
 import com.smartattendance.service.QRCodeService;
+import com.smartattendance.service.ReportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +32,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -48,6 +54,8 @@ public class LecturerController {
     private final AttendanceRecordRepository recordRepository;
     private final AttendanceSessionService sessionService;
     private final QRCodeService qrCodeService;
+    private final ReportService reportService;
+    private final ReportExporterFactory exporterFactory;
 
     @GetMapping("/courses")
     public List<CourseSummary> getMyCourses(@AuthenticationPrincipal User lecturer) {
@@ -162,7 +170,44 @@ public class LecturerController {
     public SessionReportDto getSessionReport(
             @PathVariable Long sessionId,
             @AuthenticationPrincipal User lecturer) {
-        return sessionService.getReport(sessionId, lecturer.getId());
+        return reportService.getReport(sessionId, lecturer.getId());
+    }
+
+    @PostMapping("/sessions/{sessionId}/override")
+    public SessionReportDto overrideAttendance(
+            @PathVariable Long sessionId,
+            @RequestBody @Valid OverrideRequest request,
+            @AuthenticationPrincipal User lecturer) {
+        return reportService.override(sessionId, lecturer.getId(), request);
+    }
+
+    /**
+     * Downloads an attendance report in the requested format.
+     * Factory pattern: the controller doesn't know which exporter it gets —
+     * adding a new format only requires a new exporter class and a case in the factory.
+     */
+    @GetMapping("/sessions/{sessionId}/export")
+    public ResponseEntity<byte[]> exportSessionReport(
+            @PathVariable Long sessionId,
+            @RequestParam(defaultValue = "csv") String format,
+            @AuthenticationPrincipal User lecturer) {
+
+        SessionReportDto report = reportService.getReport(sessionId, lecturer.getId());
+
+        ReportExporter exporter;
+        try {
+            exporter = exporterFactory.getExporter(format);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unknown export format '" + format + "'. Supported: csv");
+        }
+
+        byte[] data = exporter.export(report);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + exporter.filename(report) + "\"")
+                .contentType(MediaType.parseMediaType(exporter.contentType()))
+                .body(data);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

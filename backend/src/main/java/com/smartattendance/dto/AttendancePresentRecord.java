@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public record AttendancePresentRecord(
         Long studentId,
         String name,
+        String studentNumber,
         LocalDateTime checkInTime,
         String method
 ) {}
