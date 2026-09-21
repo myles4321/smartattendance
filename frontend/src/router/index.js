@@ -10,6 +10,7 @@ import CourseDetailView from '../views/lecturer/CourseDetailView.vue'
 import SessionDetailView from '../views/lecturer/SessionDetailView.vue'
 import ActiveSessionView from '../views/lecturer/ActiveSessionView.vue'
 import CheckInView from '../views/CheckInView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
 
 const routes = [
   {
@@ -73,6 +74,12 @@ const routes = [
     path: '/checkin/:token',
     name: 'checkin',
     component: CheckInView,
+  },
+  // ── Catch-all 404 ──
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: NotFoundView,
   },
 ]
 

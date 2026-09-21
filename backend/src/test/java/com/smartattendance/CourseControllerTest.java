@@ -64,14 +64,14 @@ class CourseControllerTest {
     // ── GET /api/lecturer/courses/{courseId}/sessions ────────────────────────
 
     @Test
-    void getSessions_withAssignedLecturer_returnsEmptyList() throws Exception {
+    void getSessions_withAssignedLecturer_returnsSeededSessions() throws Exception {
         Long sarahCourseId = sarahCourseId();
 
         mockMvc.perform(get("/api/lecturer/courses/" + sarahCourseId + "/sessions")
                 .header("Authorization", "Bearer " + sarahToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test

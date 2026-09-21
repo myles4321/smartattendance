@@ -2,6 +2,8 @@ package com.smartattendance.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartattendance.model.*;
+import com.smartattendance.model.enums.AttendanceMethod;
+import com.smartattendance.model.enums.SessionStatus;
 import com.smartattendance.model.enums.UserRole;
 import com.smartattendance.model.enums.UserStatus;
 import com.smartattendance.recognition.FaceDetector;
@@ -17,7 +19,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.bytedeco.opencv.global.opencv_core.CV_8UC1;
 import static org.bytedeco.opencv.global.opencv_imgcodecs.IMREAD_COLOR;
@@ -33,6 +38,8 @@ public class DataSeeder implements CommandLineRunner {
     private final LecturerCourseAssignmentRepository assignmentRepository;
     private final StudentRepository studentRepository;
     private final FaceProfileRepository faceProfileRepository;
+    private final AttendanceSessionRepository sessionRepository;
+    private final AttendanceRecordRepository recordRepository;
     private final PasswordEncoder passwordEncoder;
     private final FaceDetector faceDetector;
     private final FaceEmbeddingExtractor faceEmbeddingExtractor;
@@ -51,12 +58,14 @@ public class DataSeeder implements CommandLineRunner {
         seedAdmin();
         Course softwareEngineering = seedCourse("Software Engineering", "CSCI-401");
         Course dataStructures = seedCourse("Data Structures & Algorithms", "CSCI-301");
-        seedLecturer("Dr. Sarah Mitchell", "sarah.mitchell@stfx.ca", softwareEngineering);
-        seedLecturer("Dr. James Okafor", "james.okafor@stfx.ca", dataStructures);
+        User sarah = seedLecturer("Dr. Sarah Mitchell", "sarah.mitchell@stfx.ca", softwareEngineering);
+        User james = seedLecturer("Dr. James Okafor", "james.okafor@stfx.ca", dataStructures);
         seedStudents(softwareEngineering);
         seedStudents(dataStructures);
+        seedPastSessions(softwareEngineering, sarah);
+        seedPastSessions(dataStructures, james);
 
-        log.info("Seed data complete: 1 admin, 2 lecturers, 2 courses, 20 students, 20 face profiles.");
+        log.info("Seed data complete: 1 admin, 2 lecturers, 2 courses, 20 students, 20 face profiles, 6 past sessions.");
 
         computeEmbeddings();
     }
@@ -154,7 +163,7 @@ public class DataSeeder implements CommandLineRunner {
         return courseRepository.save(course);
     }
 
-    private void seedLecturer(String name, String email, Course course) {
+    private User seedLecturer(String name, String email, Course course) {
         User lecturer = User.builder()
                 .name(name)
                 .email(email)
@@ -169,6 +178,54 @@ public class DataSeeder implements CommandLineRunner {
                 .course(course)
                 .build();
         assignmentRepository.save(assignment);
+        return lecturer;
+    }
+
+    /**
+     * Seeds 3 past CLOSED sessions for the given course with realistic attendance records.
+     *   Session 1 (-7 days):  8 present (6 FACE_SCAN + 2 MANUAL), 2 absent
+     *   Session 2 (-14 days): 9 present (all FACE_SCAN), 1 absent
+     *   Session 3 (-21 days): 7 present (5 FACE_SCAN + 2 MANUAL), 3 absent
+     */
+    private void seedPastSessions(Course course, User lecturer) {
+        List<Student> students = studentRepository.findByCourseId(course.getId());
+        if (students.isEmpty()) return;
+
+        int[][] presentCounts = {{6, 2}, {9, 0}, {5, 2}}; // {faceScan, manual} — totals: 8, 9, 7 present
+        int[] daysAgo = {7, 14, 21};
+
+        for (int i = 0; i < 3; i++) {
+            LocalDate classDate = LocalDate.now().minusDays(daysAgo[i]);
+            LocalDateTime sessionTime = classDate.atTime(9, 0);
+
+            AttendanceSession session = AttendanceSession.builder()
+                    .course(course)
+                    .createdBy(lecturer)
+                    .classDate(classDate)
+                    .qrToken(UUID.randomUUID().toString())
+                    .expiresAt(sessionTime.plusMinutes(15))
+                    .status(SessionStatus.CLOSED)
+                    .build();
+            sessionRepository.save(session);
+
+            int faceScanCount = presentCounts[i][0];
+            int manualCount   = presentCounts[i][1];
+
+            for (int j = 0; j < faceScanCount; j++) {
+                recordRepository.save(AttendanceRecord.builder()
+                        .session(session)
+                        .student(students.get(j))
+                        .method(AttendanceMethod.FACE_SCAN)
+                        .build());
+            }
+            for (int j = faceScanCount; j < faceScanCount + manualCount; j++) {
+                recordRepository.save(AttendanceRecord.builder()
+                        .session(session)
+                        .student(students.get(j))
+                        .method(AttendanceMethod.MANUAL)
+                        .build());
+            }
+        }
     }
 
     private void seedStudents(Course course) {

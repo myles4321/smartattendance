@@ -45,9 +45,10 @@ class DataSeederTest {
         // One face profile per student = 20 total
         assertThat(faceProfileRepository.count()).isEqualTo(20);
 
-        // No sessions or records yet — created in Phase 5+
-        assertThat(sessionRepository.count()).isZero();
-        assertThat(recordRepository.count()).isZero();
+        // 3 past demo sessions per course = 6 total
+        assertThat(sessionRepository.count()).isEqualTo(6);
+        // Attendance per course: (6+2)+(9+0)+(5+2) = 24 × 2 courses = 48 records
+        assertThat(recordRepository.count()).isEqualTo(48);
     }
 
     @Test
