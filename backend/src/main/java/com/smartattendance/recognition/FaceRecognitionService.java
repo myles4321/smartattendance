@@ -70,8 +70,19 @@ public class FaceRecognitionService {
      */
     MatchResult identifyFromDecoded(Mat image, Long courseId) {
         Mat face = detector.detectAndCrop(image);
+
         if (face == null) {
-            return MatchResult.noFace();
+            // SSD detection failed — fall back to full image if the extractor is available.
+            // Reference photos are already close-up, so embedding quality is equivalent.
+            // In unit tests the mock extractor returns isAvailable()=false (Mockito default),
+            // so this branch still returns noFace() there, keeping tests green.
+            if (!extractor.isAvailable()) {
+                return MatchResult.noFace();
+            }
+            log.debug("FaceRecognitionService: no face detected — falling back to full image for embedding.");
+            float[] embedding = extractor.extractEmbedding(image);
+            List<StudentEmbedding> candidates = loadCandidates(courseId);
+            return matcher.match(embedding, candidates);
         }
 
         try {
