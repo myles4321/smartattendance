@@ -2,62 +2,57 @@ package com.smartattendance.recognition;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.bytedeco.javacpp.FloatPointer;
+import org.bytedeco.javacpp.indexer.FloatIndexer;
 import org.bytedeco.opencv.opencv_core.Mat;
 import org.bytedeco.opencv.opencv_core.Rect;
-import org.bytedeco.opencv.opencv_core.Scalar;
 import org.bytedeco.opencv.opencv_core.Size;
-import org.bytedeco.opencv.opencv_dnn.Net;
+import org.bytedeco.opencv.opencv_objdetect.FaceDetectorYN;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import static org.bytedeco.opencv.global.opencv_core.CV_32F;
-import static org.bytedeco.opencv.global.opencv_dnn.blobFromImage;
-import static org.bytedeco.opencv.global.opencv_dnn.readNetFromCaffe;
+import static org.bytedeco.opencv.global.opencv_imgproc.resize;
 
 /**
- * Detects and crops a face from an image using the ResNet-10 SSD model.
+ * Detects and crops a face from an image using the YuNet model.
  *
- * <p>Model files required in {@code face.model.path}:
+ * <p>Model file required in {@code face.model.path}:
  * <ul>
- *   <li>{@code deploy.prototxt} — network architecture definition</li>
- *   <li>{@code res10_300x300_ssd_iter_140000.caffemodel} — pretrained weights</li>
+ *   <li>{@code face_detection_yunet_2023mar.onnx} — lightweight ONNX face detector (~227 KB)</li>
  * </ul>
  *
- * <p>If model files are absent, {@link #isAvailable()} returns {@code false} and
+ * <p>If the model file is absent, {@link #isAvailable()} returns {@code false} and
  * the application continues to start normally — face recognition is simply unavailable.
  */
 @Service
 @Slf4j
 public class FaceDetector {
 
-    private static final double DETECTION_CONFIDENCE_THRESHOLD = 0.5;
-    private static final int BLOB_SIZE = 300;
-    // Mean subtraction values for the SSD face model (BGR order)
-    private static final Scalar SSD_MEAN = new Scalar(104.0, 177.0, 123.0, 0.0);
+    private static final float SCORE_THRESHOLD = 0.9f;
+    private static final float NMS_THRESHOLD   = 0.3f;
+    private static final int   TOP_K           = 5000;
+    /** Fixed detection input size — avoids setInputSize() issues in OpenCV 4.7.0. */
+    private static final int DETECT_SIZE = 640;
 
     @Value("${face.model.path}")
     private String modelPath;
 
-    private Net net;
+    private FaceDetectorYN detector;
     private boolean available = false;
 
     @PostConstruct
     public void init() {
-        String protoPath  = modelPath + "deploy.prototxt";
-        String modelFile  = modelPath + "res10_300x300_ssd_iter_140000.caffemodel";
+        String modelFile = modelPath + "face_detection_yunet_2023mar.onnx";
         try {
-            net = readNetFromCaffe(protoPath, modelFile);
-            if (net.empty()) {
-                log.warn("FaceDetector: model loaded but net is empty — face detection unavailable.");
-                return;
-            }
+            // Initial input size is updated per-image in detectAndCrop()
+            // backend_id=0 (default CPU), target_id=0 (CPU)
+            detector = FaceDetectorYN.create(modelFile, "",
+                                              new Size(DETECT_SIZE, DETECT_SIZE),
+                                              SCORE_THRESHOLD, NMS_THRESHOLD, TOP_K, 0, 0);
             available = true;
-            log.info("FaceDetector: SSD model loaded successfully from {}", modelPath);
+            log.info("FaceDetector: YuNet model loaded from {}", modelPath);
         } catch (Exception e) {
-            log.warn("FaceDetector: model files not found at '{}' — face detection unavailable. " +
-                     "Place deploy.prototxt and res10_300x300_ssd_iter_140000.caffemodel in the models/ directory.",
-                     modelPath);
+            log.warn("FaceDetector: YuNet model not found at '{}' — face detection unavailable. " +
+                     "Place face_detection_yunet_2023mar.onnx in the models/ directory.", modelFile);
         }
     }
 
@@ -68,57 +63,71 @@ public class FaceDetector {
     /**
      * Detects the most prominent face in the image and returns the cropped face region.
      *
+     * <p>The image is always resized to {@value #DETECT_SIZE}×{@value #DETECT_SIZE} for
+     * detection to avoid OpenCV 4.7.0 compatibility issues with dynamic input sizes.
+     * Bounding boxes are scaled back to the original image coordinates before cropping.
+     *
      * @param image the decoded BGR image Mat
      * @return a cropped Mat containing the face, or {@code null} if no face was detected
      */
     public Mat detectAndCrop(Mat image) {
-        Mat blob = blobFromImage(image, 1.0, new Size(BLOB_SIZE, BLOB_SIZE), SSD_MEAN, false, false, CV_32F);
-        net.setInput(blob);
-        Mat detections = net.forward();
-        blob.release();
+        int origW = image.cols();
+        int origH = image.rows();
 
-        // detections shape: [1, 1, N, 7]  — each detection: [img_id, class, conf, x1, y1, x2, y2]
-        int numDetections = (int)(detections.total() / 7);
-        float[] data = new float[(int) detections.total()];
-        new FloatPointer(detections).get(data);
-        detections.release();
+        Mat input = new Mat();
+        resize(image, input, new Size(DETECT_SIZE, DETECT_SIZE));
 
-        double bestConfidence = 0.0;
-        float bestX1 = 0, bestY1 = 0, bestX2 = 0, bestY2 = 0;
+        Mat faces = new Mat();
+        int numFaces;
+        try {
+            numFaces = detector.detect(input, faces);
+        } catch (Exception e) {
+            // YuNet 2023 uses ONNX ops not fully supported by OpenCV 4.7.0 on some platforms.
+            // Return null so the caller falls back to full-image embedding.
+            log.debug("FaceDetector: YuNet inference failed — falling back to full image.", e);
+            input.release();
+            faces.release();
+            return null;
+        }
+        input.release();
 
-        for (int i = 0; i < numDetections; i++) {
-            float confidence = data[i * 7 + 2];
-            if (confidence > bestConfidence) {
-                bestConfidence = confidence;
-                bestX1 = data[i * 7 + 3];
-                bestY1 = data[i * 7 + 4];
-                bestX2 = data[i * 7 + 5];
-                bestY2 = data[i * 7 + 6];
+        if (numFaces < 1 || faces.empty()) {
+            faces.release();
+            return null;
+        }
+
+        // Output shape: [numFaces × 15]
+        // Columns: x1, y1, w, h, lm0x..lm4y, score (col 14)
+        FloatIndexer idx = faces.createIndexer();
+        int bestRow = 0;
+        float bestScore = idx.get(0L, 14L);
+        for (int i = 1; i < numFaces; i++) {
+            float score = idx.get((long) i, 14L);
+            if (score > bestScore) {
+                bestScore = score;
+                bestRow = i;
             }
         }
 
-        if (bestConfidence < DETECTION_CONFIDENCE_THRESHOLD) {
-            return null;
-        }
+        // Scale bounding box from 640×640 back to original image coordinates
+        float scaleX = (float) origW / DETECT_SIZE;
+        float scaleY = (float) origH / DETECT_SIZE;
+        int x = Math.max(0, (int) (idx.get((long) bestRow, 0L) * scaleX));
+        int y = Math.max(0, (int) (idx.get((long) bestRow, 1L) * scaleY));
+        int w = (int) (idx.get((long) bestRow, 2L) * scaleX);
+        int h = (int) (idx.get((long) bestRow, 3L) * scaleY);
+        idx.release();
+        faces.release();
 
-        return cropFaceRegion(image, bestX1, bestY1, bestX2, bestY2);
+        return cropFaceRegion(image, x, y, w, h);
     }
 
-    private Mat cropFaceRegion(Mat image, float x1, float y1, float x2, float y2) {
-        int imgWidth  = image.cols();
-        int imgHeight = image.rows();
-
-        int x = Math.max(0, (int)(x1 * imgWidth));
-        int y = Math.max(0, (int)(y1 * imgHeight));
-        int w = Math.min((int)((x2 - x1) * imgWidth),  imgWidth  - x);
-        int h = Math.min((int)((y2 - y1) * imgHeight), imgHeight - y);
-
+    private Mat cropFaceRegion(Mat image, int x, int y, int w, int h) {
+        w = Math.min(w, image.cols() - x);
+        h = Math.min(h, image.rows() - y);
         if (w <= 0 || h <= 0) {
             return null;
         }
-
-        // clone() makes the Mat contiguous and independent of the source image.
-        // The ROI view must be explicitly released after cloning to avoid a native handle leak.
         Mat roi = new Mat(image, new Rect(x, y, w, h));
         try {
             return roi.clone();

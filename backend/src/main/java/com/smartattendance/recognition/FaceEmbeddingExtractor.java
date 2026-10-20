@@ -12,16 +12,19 @@ import org.springframework.stereotype.Service;
 
 import static org.bytedeco.opencv.global.opencv_core.CV_32F;
 import static org.bytedeco.opencv.global.opencv_dnn.blobFromImage;
-import static org.bytedeco.opencv.global.opencv_dnn.readNetFromTorch;
+import static org.bytedeco.opencv.global.opencv_dnn.readNetFromONNX;
 import static org.bytedeco.opencv.global.opencv_imgproc.resize;
 
 /**
- * Extracts a 128-dimensional face embedding using the OpenFace neural network.
+ * Extracts a 128-dimensional face embedding using the SFace model (ArcFace loss, OpenCV Zoo).
  *
  * <p>Model file required in {@code face.model.path}:
  * <ul>
- *   <li>{@code openface.nn4.small2.v1.t7} — pretrained OpenFace Torch model</li>
+ *   <li>{@code face_recognition_sface_2021dec.onnx} — SFace ONNX model (~37 MB)</li>
  * </ul>
+ *
+ * <p>SFace is significantly more robust to appearance changes (hair, glasses, lighting)
+ * than the older OpenFace model it replaces.
  *
  * <p>If the model file is absent, {@link #isAvailable()} returns {@code false} and
  * the application continues to start normally.
@@ -30,10 +33,14 @@ import static org.bytedeco.opencv.global.opencv_imgproc.resize;
 @Slf4j
 public class FaceEmbeddingExtractor {
 
-    /** OpenFace expects 96×96 input images. */
-    private static final int INPUT_SIZE = 96;
-    /** OpenFace produces a 128-dimensional embedding vector. */
+    /** SFace input size. */
+    private static final int INPUT_SIZE = 112;
+    /** SFace output embedding dimension. */
     public static final int EMBEDDING_DIM = 128;
+
+    // SFace preprocessing: normalize BGR pixels to [-1, 1] using (pixel − 127.5) / 128
+    private static final Scalar MEAN  = new Scalar(127.5, 127.5, 127.5, 0);
+    private static final double SCALE = 1.0 / 128.0;
 
     @Value("${face.model.path}")
     private String modelPath;
@@ -43,18 +50,18 @@ public class FaceEmbeddingExtractor {
 
     @PostConstruct
     public void init() {
-        String torchModelPath = modelPath + "openface.nn4.small2.v1.t7";
+        String onnxPath = modelPath + "face_recognition_sface_2021dec.onnx";
         try {
-            net = readNetFromTorch(torchModelPath);
+            net = readNetFromONNX(onnxPath);
             if (net.empty()) {
-                log.warn("FaceEmbeddingExtractor: model loaded but net is empty — embedding extraction unavailable.");
+                log.warn("FaceEmbeddingExtractor: SFace model loaded but net is empty.");
                 return;
             }
             available = true;
-            log.info("FaceEmbeddingExtractor: OpenFace model loaded successfully from {}", modelPath);
+            log.info("FaceEmbeddingExtractor: SFace model loaded from {}", modelPath);
         } catch (Exception e) {
-            log.warn("FaceEmbeddingExtractor: model file not found at '{}openface.nn4.small2.v1.t7' " +
-                     "— embedding extraction unavailable.", modelPath);
+            log.warn("FaceEmbeddingExtractor: SFace model not found at '{}' — embedding unavailable. " +
+                     "Place face_recognition_sface_2021dec.onnx in the models/ directory.", onnxPath);
         }
     }
 
@@ -63,26 +70,26 @@ public class FaceEmbeddingExtractor {
     }
 
     /**
-     * Extracts a 128-dimensional embedding from a cropped face image.
+     * Extracts a face embedding using SFace.
      *
-     * @param croppedFace a BGR Mat of the face region (any size — will be resized internally)
-     * @return a 128-element float array representing the face embedding
+     * @param face a BGR Mat of the face region (any size — resized to 112×112 internally)
+     * @return a float array representing the face embedding
      */
-    public float[] extractEmbedding(Mat croppedFace) {
+    public float[] extractEmbedding(Mat face) {
         Mat resized = new Mat();
-        resize(croppedFace, resized, new Size(INPUT_SIZE, INPUT_SIZE));
+        resize(face, resized, new Size(INPUT_SIZE, INPUT_SIZE));
 
-        // Scale pixel values to [0, 1] and create a DNN input blob.
-        // swapRB=true because OpenFace was trained on RGB images, OpenCV uses BGR.
-        Mat blob = blobFromImage(resized, 1.0 / 255.0, new Size(INPUT_SIZE, INPUT_SIZE),
-                new Scalar(0, 0, 0, 0), true, false, CV_32F);
+        // swapRB=true: OpenCV uses BGR, SFace was trained on RGB
+        Mat blob = blobFromImage(resized, SCALE, new Size(INPUT_SIZE, INPUT_SIZE),
+                MEAN, true, false, CV_32F);
         resized.release();
 
         net.setInput(blob);
         Mat embeddingMat = net.forward();
         blob.release();
 
-        float[] embedding = new float[EMBEDDING_DIM];
+        int dim = (int) embeddingMat.total();
+        float[] embedding = new float[dim];
         try {
             new FloatPointer(embeddingMat).get(embedding);
         } finally {
