@@ -1,18 +1,13 @@
 package com.smartattendance.recognition;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/**
- * Matches a probe embedding against candidates using cosine similarity.
- *
- * <p>Cosine similarity = dot(a, b) / (|a| * |b|). A result of 1.0 means identical
- * vectors; 0.0 means orthogonal. The matching threshold is read from
- * {@code face.similarity.threshold} in {@code application.properties}.
- */
 @Service
+@Slf4j
 public class CosineSimilarityMatcher implements FaceMatcher {
 
     private final float threshold;
@@ -32,11 +27,15 @@ public class CosineSimilarityMatcher implements FaceMatcher {
 
         for (StudentEmbedding candidate : candidates) {
             float similarity = cosineSimilarity(probe, candidate.embedding());
+            log.info("FaceMatcher: student={} similarity={}", candidate.studentId(), String.format("%.4f", similarity));
             if (similarity > bestSimilarity) {
                 bestSimilarity = similarity;
                 bestStudentId = candidate.studentId();
             }
         }
+
+        log.info("FaceMatcher: best similarity={} (threshold={}) → student {}",
+                String.format("%.4f", bestSimilarity), threshold, bestStudentId);
 
         if (bestSimilarity >= threshold) {
             return new MatchResult(true, true, bestStudentId, bestSimilarity);

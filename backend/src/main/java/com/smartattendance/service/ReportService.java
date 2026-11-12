@@ -31,29 +31,12 @@ public class ReportService {
     private final AttendanceRecordRepository recordRepository;
     private final StudentRepository studentRepository;
 
-    /**
-     * Builds the full attendance report for a session.
-     * Verifies the requesting lecturer owns the session before returning data.
-     */
     @Transactional(readOnly = true)
     public SessionReportDto getReport(Long sessionId, Long lecturerId) {
         AttendanceSession session = findOwnedSession(sessionId, lecturerId);
         return buildReport(session);
     }
 
-    /**
-     * Applies a manual attendance override.
-     *
-     * <ul>
-     *   <li>MARK_PRESENT — creates a MANUAL {@link AttendanceRecord} if one doesn't exist.</li>
-     *   <li>MARK_ABSENT — deletes any existing record for this student in this session.</li>
-     * </ul>
-     *
-     * Both operations are idempotent: calling them when the student is already in the
-     * target state is a safe no-op.
-     *
-     * @return the updated report, reflecting the change
-     */
     @Transactional
     public SessionReportDto override(Long sessionId, Long lecturerId, OverrideRequest request) {
         AttendanceSession session = findOwnedSession(sessionId, lecturerId);
@@ -86,18 +69,12 @@ public class ReportService {
         return buildReport(session);
     }
 
-    // ── Private helpers ───────────────────────────────────────────────────────
-
     private AttendanceSession findOwnedSession(Long sessionId, Long lecturerId) {
         return sessionRepository.findByIdAndCreatedByIdWithCourse(sessionId, lecturerId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.FORBIDDEN, "Session not found or access denied"));
     }
 
-    /**
-     * Assembles a {@link SessionReportDto} for the given session.
-     * Must be called inside a transaction — course must already be eagerly loaded on the session.
-     */
     private SessionReportDto buildReport(AttendanceSession session) {
         List<AttendanceRecord> records =
                 recordRepository.findBySessionIdWithStudent(session.getId());

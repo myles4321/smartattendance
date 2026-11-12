@@ -10,11 +10,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Exports an attendance report as a UTF-8 CSV file.
- * Includes all students (present + absent), sorted alphabetically by name.
- * Columns: Student Name, Student Number, Check-In Time, Method, Status.
- */
 public class CsvReportExporter implements ReportExporter {
 
     private static final DateTimeFormatter TIME_FORMAT =
@@ -25,7 +20,6 @@ public class CsvReportExporter implements ReportExporter {
         StringBuilder csv = new StringBuilder();
         csv.append("Student Name,Student Number,Check-In Time,Method,Status\n");
 
-        // Merge present and absent into one sorted list
         List<String[]> rows = new ArrayList<>();
         for (AttendancePresentRecord p : report.present()) {
             rows.add(new String[]{

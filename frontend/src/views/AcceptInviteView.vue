@@ -1,66 +1,93 @@
 <template>
   <div class="invite-page">
-    <!-- Loading while validating the token -->
-    <div v-if="tokenLoading" class="invite-card center">
-      <div class="loading-spinner"></div>
-      <p class="loading-text">Validating invite link…</p>
-    </div>
-
-    <!-- Invalid / expired token -->
-    <div v-else-if="tokenError" class="invite-card center">
-      <div class="error-icon">✕</div>
-      <h1>Invalid invite link</h1>
-      <p>This invite link is invalid or has expired. Please ask your administrator for a new one.</p>
-    </div>
-
-    <!-- Valid token — show set-password form -->
-    <div v-else class="invite-card">
-      <div class="invite-header">
-        <h1>Welcome, {{ lecturerInfo.name }}</h1>
-        <p>Set a password to activate your SmartAttendance account ({{ lecturerInfo.email }}).</p>
+    <div class="invite-brand" aria-hidden="true">
+      <div class="brand-inner">
+        <div class="brand-logo">
+          <GraduationCap :size="28" color="#fff" />
+        </div>
+        <h1 class="brand-name">SmartAttendance</h1>
+        <p class="brand-tagline">You've been invited to join as a lecturer. Set up your account to get started.</p>
       </div>
+    </div>
 
-      <form @submit.prevent="handleAccept" novalidate>
-        <div class="field">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            v-model="form.password"
-            type="password"
-            placeholder="At least 8 characters"
-            autocomplete="new-password"
-            :disabled="submitting"
-            required
-          />
-        </div>
+    <div class="invite-form-panel">
+      <div class="invite-card">
 
-        <div class="field">
-          <label for="confirm">Confirm password</label>
-          <input
-            id="confirm"
-            v-model="form.confirm"
-            type="password"
-            placeholder="Repeat your password"
-            autocomplete="new-password"
-            :disabled="submitting"
-            required
-          />
-          <span v-if="form.confirm && !passwordsMatch" class="field-error">
-            Passwords do not match.
-          </span>
-        </div>
+        <template v-if="tokenLoading">
+          <div class="state-center">
+            <div class="spin-md"></div>
+            <p class="state-msg">Validating invite link…</p>
+          </div>
+        </template>
 
-        <div v-if="submitError" class="error-message" role="alert">{{ submitError }}</div>
+        <template v-else-if="tokenError">
+          <div class="state-center">
+            <div class="state-icon error-icon">
+              <XCircle :size="26" />
+            </div>
+            <h2 class="state-title">Invalid invite link</h2>
+            <p class="state-body">
+              This link is invalid or has already been used. Ask your administrator to send a new invite.
+            </p>
+          </div>
+        </template>
 
-        <button
-          type="submit"
-          class="submit-button"
-          :disabled="submitting || !canSubmit"
-        >
-          <span v-if="submitting" class="spinner" aria-hidden="true"></span>
-          <span>{{ submitting ? 'Activating…' : 'Set Password & Sign In' }}</span>
-        </button>
-      </form>
+        <template v-else>
+          <div class="invite-heading">
+            <span class="invite-pill">Lecturer Invite</span>
+            <h2 class="invite-title">Welcome, {{ lecturerInfo.name }}</h2>
+            <p class="invite-subtitle">Create a password for <strong>{{ lecturerInfo.email }}</strong></p>
+          </div>
+
+          <form @submit.prevent="handleAccept" novalidate>
+            <div class="form-field">
+              <label class="form-label" for="password">Password</label>
+              <input
+                id="password"
+                v-model="form.password"
+                class="form-input"
+                type="password"
+                placeholder="At least 8 characters"
+                autocomplete="new-password"
+                :disabled="submitting"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="confirm">Confirm password</label>
+              <input
+                id="confirm"
+                v-model="form.confirm"
+                class="form-input"
+                :class="{ 'input-error': form.confirm && !passwordsMatch }"
+                type="password"
+                placeholder="Repeat your password"
+                autocomplete="new-password"
+                :disabled="submitting"
+                required
+              />
+              <span v-if="form.confirm && !passwordsMatch" class="field-error">
+                Passwords do not match.
+              </span>
+            </div>
+
+            <div v-if="submitError" class="alert alert-error" role="alert" style="margin-bottom: 1rem;">
+              {{ submitError }}
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-primary btn-full"
+              :disabled="submitting || !canSubmit"
+            >
+              <span v-if="submitting" class="spinner" aria-hidden="true"></span>
+              {{ submitting ? 'Activating…' : 'Set Password & Sign In' }}
+            </button>
+          </form>
+        </template>
+
+      </div>
     </div>
   </div>
 </template>
@@ -70,18 +97,19 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import api from '../services/api.js'
+import { GraduationCap, XCircle } from 'lucide-vue-next'
 
-const route = useRoute()
-const router = useRouter()
+const route     = useRoute()
+const router    = useRouter()
 const authStore = useAuthStore()
 
 const token = route.params.token
 
-const tokenLoading = ref(true)
-const tokenError = ref(false)
-const lecturerInfo = ref({ name: '', email: '' })
+const tokenLoading  = ref(true)
+const tokenError    = ref(false)
+const lecturerInfo  = ref({ name: '', email: '' })
 
-const form = ref({ password: '', confirm: '' })
+const form       = ref({ password: '', confirm: '' })
 const submitting = ref(false)
 const submitError = ref('')
 
@@ -105,20 +133,18 @@ onMounted(async () => {
 
 async function handleAccept() {
   submitError.value = ''
-  submitting.value = true
-
+  submitting.value  = true
   try {
     const { data } = await api.post(`/auth/invite/${token}/accept`, {
       password: form.value.password,
     })
-
     authStore.setAuth(data.token, data.role, data.name)
     router.push({ name: 'lecturer-dashboard' })
   } catch (err) {
     const message = err.response?.data?.message || err.response?.data
     submitError.value = typeof message === 'string'
       ? message
-      : 'Could not activate your account. The link may have expired — request a new one.'
+      : 'Could not activate your account. The link may have expired — ask your administrator for a new one.'
   } finally {
     submitting.value = false
   }
@@ -126,178 +152,175 @@ async function handleAccept() {
 </script>
 
 <style scoped>
+/* ── Page layout ──────────────────────────────── */
 .invite-page {
   min-height: 100vh;
   display: flex;
+}
+
+/* ── Brand panel ──────────────────────────────── */
+.invite-brand {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3rem;
+  width: 38%;
+  background: linear-gradient(160deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .invite-brand { display: flex; }
+}
+
+.brand-inner {
+  max-width: 280px;
+}
+
+.brand-logo {
+  width: 52px;
+  height: 52px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 12px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
-  padding: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.brand-name {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-tagline {
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.7);
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* ── Form panel ───────────────────────────────── */
+.invite-form-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: var(--bg);
 }
 
 .invite-card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.1);
-  padding: 2.5rem 2rem;
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
 }
 
-.invite-card.center {
-  text-align: center;
+/* ── Loading / error states ───────────────────── */
+.state-center {
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 0.75rem;
+  padding: 1rem 0;
 }
 
-/* Loading state */
-.loading-spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid #e5e7eb;
-  border-top-color: #4f46e5;
+.state-icon {
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-.loading-text {
-  color: #6b7280;
-  font-size: 0.9rem;
-  margin: 0;
-}
-
-/* Error state */
-.error-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: #fee2e2;
-  color: #dc2626;
-  font-size: 1.4rem;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid;
+  margin-bottom: 0.25rem;
 }
+.error-icon { background: var(--error-bg); color: var(--error); border-color: var(--error-border); }
 
-.invite-card.center h1 {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #111827;
+.state-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
-.invite-card.center p {
-  font-size: 0.875rem;
-  color: #6b7280;
+.state-body {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.6;
   margin: 0;
   max-width: 300px;
 }
 
-/* Form */
-.invite-header {
-  margin-bottom: 1.75rem;
-}
-
-.invite-header h1 {
-  font-size: 1.4rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0 0 0.4rem;
-}
-
-.invite-header p {
-  font-size: 0.875rem;
-  color: #6b7280;
+.state-msg {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
   margin: 0;
 }
 
-.field {
-  margin-bottom: 1.1rem;
+.spin-md {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Invite heading ───────────────────────────── */
+.invite-pill {
+  display: inline-block;
+  background: var(--primary-surface);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--primary-border);
+  margin-bottom: 1rem;
 }
 
-.field label {
-  display: block;
-  font-size: 0.83rem;
+.invite-heading {
+  margin-bottom: 1.75rem;
+}
+
+.invite-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 0.375rem;
+  letter-spacing: -0.02em;
+}
+
+.invite-subtitle {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.invite-subtitle strong {
+  color: var(--text);
   font-weight: 500;
-  color: #374151;
-  margin-bottom: 0.35rem;
 }
 
-.field input {
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  color: #111827;
-  box-sizing: border-box;
-  transition: border-color 0.15s;
+/* ── Input error state ────────────────────────── */
+.input-error {
+  border-color: var(--error) !important;
 }
-
-.field input:focus {
-  outline: none;
-  border-color: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-}
-
-.field input:disabled {
-  background: #f9fafb;
-  cursor: not-allowed;
+.input-error:focus {
+  box-shadow: 0 0 0 3px var(--error-bg) !important;
 }
 
 .field-error {
   display: block;
-  font-size: 0.8rem;
-  color: #dc2626;
-  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--error);
+  margin-top: 0.25rem;
 }
-
-.error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
-  margin-bottom: 1rem;
-}
-
-.submit-button {
-  width: 100%;
-  padding: 0.7rem;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  transition: background 0.15s;
-}
-
-.submit-button:hover:not(:disabled) { background: #4338ca; }
-
-.submit-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  display: inline-block;
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
 </style>

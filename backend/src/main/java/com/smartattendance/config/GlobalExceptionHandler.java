@@ -18,10 +18,6 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", ex.getReason() != null ? ex.getReason() : ex.getMessage()));
     }
 
-    /**
-     * Bean validation failures on @Valid-annotated request bodies.
-     * Spring returns 400 by default; we keep that behaviour and return JSON.
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()
@@ -31,10 +27,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
-    /**
-     * Malformed JSON body (e.g. syntax error, wrong type for a field).
-     * Spring's default is 400; we preserve that and return JSON.
-     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return ResponseEntity.badRequest().body(Map.of("error", "Malformed request body"));

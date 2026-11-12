@@ -70,10 +70,6 @@ public class DataSeeder implements CommandLineRunner {
         computeEmbeddings();
     }
 
-    /**
-     * Computes and stores face embeddings for all seeded students whose reference photo exists.
-     * Skipped entirely if the face recognition models are not loaded (graceful degradation).
-     */
     private void computeEmbeddings() {
         if (!faceDetector.isAvailable() || !faceEmbeddingExtractor.isAvailable()) {
             log.info("Face recognition models not loaded — skipping embedding computation. " +
@@ -113,11 +109,10 @@ public class DataSeeder implements CommandLineRunner {
                     continue;
                 }
 
-                Mat face = faceDetector.detectAndCrop(image);
+                FaceDetector.DetectionResult detection = faceDetector.detect(image);
                 image.release();
-
-                if (face == null) {
-                    log.warn("No face detected in reference image for student {} — skipping.",
+                if (detection == null) {
+                    log.info("No face detected in reference photo for student {} — skipping.",
                             profile.getStudent().getId());
                     skipped++;
                     continue;
@@ -125,11 +120,22 @@ public class DataSeeder implements CommandLineRunner {
 
                 float[] embedding;
                 try {
-                    embedding = faceEmbeddingExtractor.extractEmbedding(face);
+                    embedding = faceEmbeddingExtractor.extractEmbedding(detection.processedImage(), detection.faceRow());
                 } finally {
-                    face.release();
+                    detection.processedImage().release();
+                    detection.faceRow().release();
                 }
 
+                // Log first 4 values so we can compare with live check-in embeddings
+                if (embedding.length > 0) {
+                    log.info("Ref embedding student={} dim={} first4=[{},{},{},{}]",
+                            profile.getStudent().getId(),
+                            embedding.length,
+                            String.format("%.4f", embedding[0]),
+                            String.format("%.4f", embedding.length > 1 ? embedding[1] : 0f),
+                            String.format("%.4f", embedding.length > 2 ? embedding[2] : 0f),
+                            String.format("%.4f", embedding.length > 3 ? embedding[3] : 0f));
+                }
                 profile.setEmbeddingJson(objectMapper.writeValueAsString(embedding));
                 faceProfileRepository.save(profile);
                 computed++;
@@ -266,7 +272,7 @@ public class DataSeeder implements CommandLineRunner {
                 new String[]{"Priya Sharma",        "B00100007", "priya.sharma@stfx.ca"},
                 new String[]{"James Adeyemi",       "B00100008", "james.adeyemi@stfx.ca"},
                 new String[]{"Mei-Lin Chen",        "B00100009", "meilin.chen@stfx.ca"},
-                new String[]{"Oliver Tremblay",     "B00100010", "oliver.tremblay@stfx.ca"}
+                new String[]{"Myles Johnson",         "B00200001", "myles.johnson@stfx.ca"}
         );
     }
 

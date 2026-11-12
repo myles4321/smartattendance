@@ -33,7 +33,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            // No token present — continue and let Spring Security enforce rules
             filterChain.doFilter(request, response);
             return;
         }
@@ -41,7 +40,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
 
         if (!jwtService.isTokenValid(token)) {
-            // Token present but invalid/expired — clear context and continue (401 will follow)
             SecurityContextHolder.clearContext();
             filterChain.doFilter(request, response);
             return;

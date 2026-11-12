@@ -39,8 +39,8 @@ class CourseControllerTest {
                 .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$[0].name").isNotEmpty())
                 .andExpect(jsonPath("$[0].studentId").isNotEmpty())
-                // All seeded students have a FaceProfile record (embeddingJson is null but the row exists)
-                .andExpect(jsonPath("$[0].hasFaceProfile").value(true));
+                // Seeded students have FaceProfile rows but embeddingJson is null — hasFaceProfile correctly returns false
+                .andExpect(jsonPath("$[0].hasFaceProfile").value(false));
     }
 
     @Test

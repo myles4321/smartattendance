@@ -1,47 +1,68 @@
 <template>
-  <div class="login-page">
-    <div class="login-card">
-      <div class="login-header">
-        <h1>SmartAttendance</h1>
-        <p>Sign in to your account</p>
+  <div class="auth-page">
+    <div class="brand-panel" aria-hidden="true">
+      <div class="brand-inner">
+        <div class="brand-logo">
+          <GraduationCap :size="28" color="#fff" />
+        </div>
+        <h1 class="brand-title">SmartAttendance</h1>
+        <p class="brand-tagline">Face-recognition attendance for modern classrooms.</p>
+
+        <ul class="feature-list">
+          <li v-for="feat in features" :key="feat" class="feature-item">
+            <CheckCircle2 :size="15" />
+            <span>{{ feat }}</span>
+          </li>
+        </ul>
       </div>
+    </div>
 
-      <form @submit.prevent="handleLogin" novalidate>
-        <div class="field">
-          <label for="email">Email</label>
-          <input
-            id="email"
-            v-model="form.email"
-            type="email"
-            placeholder="you@university.edu"
-            autocomplete="email"
-            :disabled="loading"
-            required
-          />
+    <div class="form-panel">
+      <div class="form-inner">
+        <div class="form-header">
+          <h2>Sign in</h2>
+          <p>Enter your credentials to continue</p>
         </div>
 
-        <div class="field">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            v-model="form.password"
-            type="password"
-            placeholder="••••••••"
-            autocomplete="current-password"
-            :disabled="loading"
-            required
-          />
-        </div>
+        <form @submit.prevent="handleLogin" novalidate>
+          <div class="form-field" style="margin-bottom: 1rem;">
+            <label class="form-label" for="email">Email address</label>
+            <input
+              id="email"
+              v-model="form.email"
+              class="form-input"
+              type="email"
+              placeholder="you@stfx.ca"
+              autocomplete="email"
+              :disabled="loading"
+              required
+            />
+          </div>
 
-        <div v-if="errorMessage" class="error-message" role="alert">
-          {{ errorMessage }}
-        </div>
+          <div class="form-field" style="margin-bottom: 1.25rem;">
+            <label class="form-label" for="password">Password</label>
+            <input
+              id="password"
+              v-model="form.password"
+              class="form-input"
+              type="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              :disabled="loading"
+              required
+            />
+          </div>
 
-        <button type="submit" class="submit-button" :disabled="loading">
-          <span v-if="loading" class="spinner" aria-hidden="true"></span>
-          <span>{{ loading ? 'Signing in…' : 'Sign in' }}</span>
-        </button>
-      </form>
+          <div v-if="errorMessage" class="alert alert-error" role="alert" style="margin-bottom: 1rem;">
+            {{ errorMessage }}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full btn-lg" :disabled="loading">
+            <span v-if="loading" class="spinner" aria-hidden="true"></span>
+            <span>{{ loading ? 'Signing in…' : 'Sign in' }}</span>
+          </button>
+        </form>
+      </div>
     </div>
   </div>
 </template>
@@ -51,40 +72,37 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import api from '../services/api.js'
+import { GraduationCap, CheckCircle2 } from 'lucide-vue-next'
 
-const router = useRouter()
+const router    = useRouter()
 const authStore = useAuthStore()
 
-const form = ref({ email: '', password: '' })
-const loading = ref(false)
+const form         = ref({ email: '', password: '' })
+const loading      = ref(false)
 const errorMessage = ref('')
+
+const features = [
+  'QR-code session management',
+  'AI face-recognition check-in',
+  'Real-time attendance dashboard',
+  'CSV export & manual override',
+]
 
 async function handleLogin() {
   errorMessage.value = ''
   loading.value = true
-
   try {
     const { data } = await api.post('/auth/login', {
-      email: form.value.email,
+      email:    form.value.email,
       password: form.value.password,
     })
-
     authStore.setAuth(data.token, data.role, data.name)
-
-    if (data.role === 'ADMIN') {
-      router.push({ name: 'admin-dashboard' })
-    } else {
-      router.push({ name: 'lecturer-dashboard' })
-    }
+    router.push({ name: data.role === 'ADMIN' ? 'admin-dashboard' : 'lecturer-dashboard' })
   } catch (err) {
     const status = err.response?.status
-    if (status === 401) {
-      errorMessage.value = 'Invalid email or password.'
-    } else if (status === 403) {
-      errorMessage.value = 'Your account has not been activated yet. Check your invite email.'
-    } else {
-      errorMessage.value = 'Something went wrong. Please try again.'
-    }
+    if (status === 401)      errorMessage.value = 'Invalid email or password.'
+    else if (status === 403) errorMessage.value = 'Your account has not been activated yet. Check your invite link.'
+    else                     errorMessage.value = 'Something went wrong. Please try again.'
   } finally {
     loading.value = false
   }
@@ -92,123 +110,107 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-.login-page {
+.auth-page {
   min-height: 100vh;
+  display: flex;
+  background: var(--bg);
+}
+
+/* ── Brand panel ──────────────────────────── */
+.brand-panel {
+  flex: 0 0 440px;
+  background: linear-gradient(160deg, #1e1b4b 0%, #312e81 50%, #4f46e5 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
-  padding: 1rem;
+  padding: 3rem 2.5rem;
 }
 
-.login-card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.1);
-  padding: 2.5rem 2rem;
+.brand-inner {
+  max-width: 320px;
+}
+
+.brand-logo {
+  width: 52px;
+  height: 52px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+.brand-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-tagline {
+  font-size: 0.9375rem;
+  color: rgba(255,255,255,0.65);
+  margin: 0 0 2rem;
+  line-height: 1.6;
+}
+
+.feature-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.8);
+}
+
+.feature-item :deep(svg) { flex-shrink: 0; color: #a5b4fc; }
+
+/* ── Form panel ───────────────────────────── */
+.form-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.form-inner {
   width: 100%;
-  max-width: 400px;
+  max-width: 380px;
 }
 
-.login-header {
-  text-align: center;
+.form-header {
   margin-bottom: 2rem;
 }
 
-.login-header h1 {
-  font-size: 1.6rem;
-  font-weight: 600;
-  color: #1a1a2e;
-  margin: 0 0 0.4rem;
+.form-header h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 0.375rem;
+  letter-spacing: -0.02em;
 }
 
-.login-header p {
-  font-size: 0.9rem;
-  color: #6b7280;
+.form-header p {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
   margin: 0;
 }
 
-.field {
-  margin-bottom: 1.2rem;
-}
-
-.field label {
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: #374151;
-  margin-bottom: 0.4rem;
-}
-
-.field input {
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  color: #111827;
-  box-sizing: border-box;
-  transition: border-color 0.15s;
-}
-
-.field input:focus {
-  outline: none;
-  border-color: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-}
-
-.field input:disabled {
-  background: #f9fafb;
-  cursor: not-allowed;
-}
-
-.error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
-  margin-bottom: 1rem;
-}
-
-.submit-button {
-  width: 100%;
-  padding: 0.7rem;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  transition: background 0.15s;
-}
-
-.submit-button:hover:not(:disabled) {
-  background: #4338ca;
-}
-
-.submit-button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  display: inline-block;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
+/* ── Responsive ───────────────────────────── */
+@media (max-width: 768px) {
+  .brand-panel { display: none; }
+  .form-panel  { padding: 1.5rem; }
 }
 </style>

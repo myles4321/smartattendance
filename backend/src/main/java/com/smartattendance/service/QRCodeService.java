@@ -21,10 +21,6 @@ public class QRCodeService {
     @Value("${checkin.base-url}")
     private String checkinBaseUrl;
 
-    /**
-     * Generates a 300×300 PNG QR code whose payload is the student check-in URL
-     * for the given session token.
-     */
     public byte[] generateQRCode(String sessionToken) {
         String checkInUrl = checkinBaseUrl + "/checkin/" + sessionToken;
         try {

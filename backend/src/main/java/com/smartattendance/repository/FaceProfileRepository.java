@@ -16,8 +16,15 @@ public interface FaceProfileRepository extends JpaRepository<FaceProfile, Long> 
 
     boolean existsByStudentId(Long studentId);
 
-    // Returns only the student IDs that have a face profile — avoids N+1 in the student list
-    @Query("SELECT fp.student.id FROM FaceProfile fp WHERE fp.student.id IN :studentIds")
+    // Returns only the student IDs that have a face profile WITH a computed embedding.
+    // A profile row with null embeddingJson means detection failed — the student won't
+    // be matched at check-in, so showing them as "Enrolled" would be misleading.
+    @Query("""
+            SELECT fp.student.id FROM FaceProfile fp
+            WHERE fp.student.id IN :studentIds
+              AND fp.embeddingJson IS NOT NULL
+              AND fp.embeddingJson <> ''
+            """)
     Set<Long> findStudentIdsWithProfileIn(@Param("studentIds") List<Long> studentIds);
 
     // Loads all profiles with computed embeddings for students in a given course.

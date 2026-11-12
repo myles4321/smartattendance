@@ -17,13 +17,6 @@ import static org.bytedeco.opencv.global.opencv_core.CV_8UC1;
 import static org.bytedeco.opencv.global.opencv_imgcodecs.IMREAD_COLOR;
 import static org.bytedeco.opencv.global.opencv_imgcodecs.imdecode;
 
-/**
- * Orchestrates the full face recognition pipeline:
- * decode → detect → embed → match.
- *
- * <p>Uses the Strategy pattern: the {@link FaceMatcher} is injected via constructor,
- * so the matching algorithm can be swapped without modifying this class.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -35,13 +28,6 @@ public class FaceRecognitionService {
     private final FaceProfileRepository faceProfileRepository;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Identifies the student in the captured image among students enrolled in the given course.
-     *
-     * @param imageBytes JPEG or PNG bytes of the captured photo
-     * @param courseId   the course whose enrolled students to match against
-     * @return a {@link MatchResult} describing the outcome
-     */
     public MatchResult identifyStudent(byte[] imageBytes, Long courseId) {
         if (!detector.isAvailable() || !extractor.isAvailable()) {
             log.warn("FaceRecognitionService: detector or extractor not available — returning noFace.");
@@ -61,36 +47,21 @@ public class FaceRecognitionService {
         }
     }
 
-    /**
-     * Runs the detection → embedding → matching pipeline on an already-decoded image.
-     *
-     * <p>Package-visible to allow direct unit testing without loading OpenCV model files.
-     * Tests can inject mock {@link FaceDetector} and {@link FaceEmbeddingExtractor} instances
-     * and call this method with a synthetic {@link Mat}.
-     */
     MatchResult identifyFromDecoded(Mat image, Long courseId) {
-        Mat face = detector.detectAndCrop(image);
+        FaceDetector.DetectionResult detection = detector.detect(image);
 
-        if (face == null) {
-            // SSD detection failed — fall back to full image if the extractor is available.
-            // Reference photos are already close-up, so embedding quality is equivalent.
-            // In unit tests the mock extractor returns isAvailable()=false (Mockito default),
-            // so this branch still returns noFace() there, keeping tests green.
-            if (!extractor.isAvailable()) {
-                return MatchResult.noFace();
-            }
-            log.debug("FaceRecognitionService: no face detected — falling back to full image for embedding.");
-            float[] embedding = extractor.extractEmbedding(image);
-            List<StudentEmbedding> candidates = loadCandidates(courseId);
-            return matcher.match(embedding, candidates);
+        if (detection == null) {
+            log.info("FaceRecognitionService: no face detected in live capture — returning noFace.");
+            return MatchResult.noFace();
         }
 
         try {
-            float[] embedding = extractor.extractEmbedding(face);
+            float[] embedding = extractor.extractEmbedding(detection.processedImage(), detection.faceRow());
             List<StudentEmbedding> candidates = loadCandidates(courseId);
             return matcher.match(embedding, candidates);
         } finally {
-            face.release();
+            detection.processedImage().release();
+            detection.faceRow().release();
         }
     }
 
@@ -102,10 +73,6 @@ public class FaceRecognitionService {
         return decoded;
     }
 
-    /**
-     * Loads and deserialises face embeddings for all enrolled students who have one.
-     * Profiles with missing or unparseable embeddings are silently skipped.
-     */
     private List<StudentEmbedding> loadCandidates(Long courseId) {
         List<FaceProfile> profiles = faceProfileRepository.findByCourseIdWithEmbedding(courseId);
         List<StudentEmbedding> candidates = new ArrayList<>(profiles.size());

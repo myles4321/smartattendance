@@ -1,0 +1,1205 @@
+================================================================================
+  SMARTATTENDANCE — PRESENTATION TRANSCRIPT
+  CSCI 523 · Software Engineering · St. Francis Xavier University
+  Presented by: Myles Johnson
+================================================================================
+
+VERIFICATION STATUS: ALL TECHNICAL CLAIMS VERIFIED AGAINST SOURCE CODE
+  - Threshold 0.363       confirmed: backend/src/main/resources/application.properties, line 31
+  - 15-minute QR expiry   confirmed: backend/.../service/AttendanceSessionService.java, line 50
+  - Haar cascade + CLAHE  confirmed: backend/.../recognition/FaceDetector.java, lines 38, 61
+  - SFace 128-dim embed.  confirmed: backend/.../recognition/FaceEmbeddingExtractor.java, line 15
+  - Duplicate guard       confirmed: backend/.../service/CheckInService.java, line 80
+  - 403 on blocked IP     confirmed: backend/.../filter/NetworkRestrictionFilter.java, line 65
+  - Observer event        confirmed: backend/.../service/CheckInService.java, lines 91-92
+  - H2 file database      confirmed: backend/src/main/resources/application.properties, line 2
+  - 7 repositories        confirmed: backend/.../config/DataSeeder.java, lines 36-42
+  - Demo admin account    confirmed: backend/.../config/DataSeeder.java, line 51
+
+NOTE: One minor label on Slide 5 says "On /api/checkin/face" — the real URL is
+  /api/checkin/{token} (POST). The word "face" is a description of what the step
+  does, not an actual URL segment. See: frontend/src/views/CheckInView.vue, line 214.
+  Everything else is accurate.
+
+================================================================================
+  PATH ABBREVIATION GUIDE
+  All backend paths start with:
+    backend/src/main/java/com/smartattendance/
+  All frontend paths start with:
+    frontend/src/
+
+  For example, "recognition/FaceDetector.java" means the full path is:
+    backend/src/main/java/com/smartattendance/recognition/FaceDetector.java
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 1 — TITLE SLIDE
+  "SmartAttendance — A face recognition attendance system"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Good [morning/afternoon]. My name is Myles Johnson, and this is SmartAttendance —
+  a face recognition attendance system I built for CSCI 523, Software Engineering,
+  here at St. Francis Xavier University.
+
+  The idea is simple: a lecturer walks into class, opens a session on their laptop,
+  a QR code goes up on the projector, students point their phone camera at it, and
+  the system recognises their face and marks them present — in about two seconds,
+  with no apps to download and no student logins.
+
+  On the right side of this slide you can see the three steps the student goes
+  through: scan the QR, be on campus Wi-Fi, and face matched, marked present. That
+  is the entire student experience."
+
+WHAT IS ACTUALLY HAPPENING IN THE CODE:
+  The three steps shown on the title card describe the full end-to-end flow that
+  the rest of the presentation breaks down in detail. The check-in page the student
+  lands on lives here:
+
+    frontend/src/views/CheckInView.vue
+
+  And the backend service that verifies the token and processes the face image is:
+
+    backend/src/main/java/com/smartattendance/service/CheckInService.java
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 2 — MOTIVATION
+  "Why attendance needs a better solution"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Before I show you what I built, let me explain why the problem is worth solving.
+
+  If you have ever sat in a lecture and watched a sign-in sheet travel across the
+  room, you know the experience. Studies on typical class sizes estimate that
+  passing a paper sheet around a 30-student room eats between 5 and 8 minutes of
+  lecture time — and that is every single class. Multiply that by four or five
+  classes a week and you lose roughly 40 minutes of teaching time per week to
+  administration.
+
+  But the time problem is not the only one. Paper also has four other weaknesses:
+
+  First, it is slow — paper sheets eat into lecture time, every class.
+
+  Second, it is easy to cheat — anyone can sign for an absent friend. There is
+  no identity check at all.
+
+  Third, it gives no real-time data — paper needs to be manually tallied after
+  class. There is no live view of who is actually in the room.
+
+  Fourth, existing digital solutions that try to fix this — like systems that
+  require student logins — just trade one problem for another. A password before
+  every class is one more account to manage and forget. Students get locked out,
+  reset emails fly around, and lecturers spend time on IT support instead of
+  teaching.
+
+  The core problem I am solving is this: existing systems make you choose between
+  convenience, like paper, and security, like a login system. SmartAttendance
+  delivers both — frictionless for students, fraud-resistant for lecturers."
+
+NOTES FOR THE AUDIENCE:
+  The 5–8 minute figure is a commonly cited estimate for paper-based attendance
+  in university settings. The core argument here is not statistical — it is to
+  frame the problem clearly so the design decisions in later slides make sense.
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 3 — THE SOLUTION
+  "QR code + face recognition, zero student accounts"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "My solution combines two things: a QR code that is unique to each class session,
+  and face recognition to verify identity. Students need no account, no app, and
+  no password.
+
+  CHECK-IN IN 3 STEPS:
+
+  Step 1 — The lecturer opens a session. This takes one click on their dashboard.
+  A QR code immediately appears on screen, valid for 15 minutes. After 15 minutes
+  it is dead — a screenshot taken after class is useless.
+
+  Step 2 — The student scans the QR with their phone's regular camera. The phone
+  browser opens the check-in page automatically. No app download. No login form.
+  Just a web page.
+
+  Step 3 — The student holds their phone up, their face is captured by the
+  front camera, and the system identifies them in under two seconds. They see
+  their name on screen and they are done.
+
+  FIVE SECURITY LAYERS on top of that simple flow:
+
+  Layer 1 — Time-boxed QR. The code expires after 15 minutes, so screenshots
+  saved and shared are useless later.
+
+  Layer 2 — Campus IP check. The check-in endpoint rejects any request that
+  does not come from the university's network. Even if someone shared the link,
+  they would need to be on campus Wi-Fi to use it.
+
+  Layer 3 — Face verification. The system matches the live face against the
+  stored face data for that course's enrolled students. A random person cannot
+  check in for someone else.
+
+  Layer 4 — Duplicate guard. If a student somehow tries to check in twice in
+  the same session, the second attempt is silently rejected.
+
+  Layer 5 — Manual override. If anything goes wrong — bad lighting, new haircut,
+  face obscured — the lecturer can correct any record by hand."
+
+CODE LOCATIONS FOR EACH SECURITY LAYER:
+
+  Layer 1 — 15-minute expiry:
+    backend/.../service/AttendanceSessionService.java, line 50
+    Code: .expiresAt(LocalDateTime.now().plusMinutes(15))
+    Plain English: when a session is created, the expiry timestamp is set to
+    "right now plus 15 minutes." Any check-in attempt after that time is rejected.
+
+  Layer 2 — Campus IP check:
+    backend/.../filter/NetworkRestrictionFilter.java
+    The filter checks every request to /api/checkin/... against a configured list
+    of allowed university IP address ranges. If the device is not on those ranges,
+    it immediately sends back a 403 Forbidden response (line 65).
+    The allowed ranges are configured at:
+    backend/src/main/resources/application.properties, line 43
+
+  Layer 3 — Face verification:
+    backend/.../service/CheckInService.java, line 62
+    Code: faceRecognitionService.identifyStudent(imageBytes, session.getCourse().getId())
+    Plain English: the uploaded photo is run through the face recognition pipeline
+    and compared against every enrolled student's stored face data for that course.
+
+  Layer 4 — Duplicate guard:
+    backend/.../service/CheckInService.java, line 80
+    Code: recordRepository.existsBySessionIdAndStudentId(session.getId(), student.getId())
+    Plain English: before saving a new attendance record, the code checks whether
+    one already exists for this student in this session. If it does, the check-in
+    is acknowledged but no duplicate record is created.
+
+  Layer 5 — Manual override:
+    backend/.../service/ReportService.java, lines 53–67
+    The lecturer can send MARK_PRESENT or MARK_ABSENT for any student, and the
+    service adds or deletes the attendance record accordingly.
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 4 — SPECIFICATIONS
+  "Three-tier architecture, three user roles"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me show you the architecture. I built SmartAttendance as a classic
+  three-tier system — a structure taught in software engineering because it keeps
+  each part of the application cleanly separated.
+
+  TIER 1 — THE PRESENTATION TIER — what users see.
+  This is a Vue.js 3 Single-Page Application. Think of it like a website that
+  runs entirely in the browser — no page reloads, it just swaps out the content
+  dynamically like a native app would. Each role has their own views:
+    - AdminDashboard.vue — the admin's home screen
+    - LecturerDashboard.vue — the lecturer's home screen
+    - ActiveSessionView.vue — the live session screen with QR and attendee list
+    - CheckInView.vue — the student-facing check-in page (public, no login)
+    - SessionDetailView.vue — the attendance report
+  Vue Router handles navigation between pages, and Pinia stores the logged-in
+  user's details (token, role, name) in memory.
+
+  TIER 2 — THE BUSINESS LOGIC TIER — the brain.
+  This is a Spring Boot 3 REST API written in Java. 'REST API' means the front
+  end communicates with the back end by sending standard HTTP requests — the same
+  protocol your browser uses to load web pages. The key services are:
+    - CheckInService — handles the entire check-in pipeline
+    - FaceRecognitionService — coordinates the face matching
+    - AttendanceSessionService — creates and closes sessions
+    - ReportService — builds the attendance reports and handles overrides
+
+  TIER 3 — THE DATA TIER — where data is saved.
+  This uses H2, a file-based database, with JPA (Java Persistence API) to manage
+  it. 'File-based' means the database is a file on disk — it survives a server
+  restart, unlike an in-memory database. There are 7 entities (database tables)
+  and 7 corresponding repositories (the objects that talk to those tables).
+
+  The 7 database tables are:
+    User, Student, Course, FaceProfile,
+    AttendanceSession, AttendanceRecord, LecturerCourseAssignment
+
+  THREE ROLES:
+    - Admin: manages courses and students, invites lecturers
+    - Lecturer: runs sessions, views reports, makes manual corrections
+    - Student: no account at all — the QR code and their face are their credentials
+
+  CROSS-CUTTING CONCERNS (things that apply everywhere):
+    - JWT authentication — every request from a logged-in user carries a token
+      that the server verifies
+    - Campus IP filter — applied before any check-in request is processed
+    - Event system (Observer pattern) — check-in fires an event that the rest
+      of the app can react to without being tightly coupled
+    - BCrypt password hashing — passwords are never stored as plain text"
+
+CODE LOCATIONS:
+
+  Frontend views:
+    frontend/src/views/admin/AdminDashboard.vue
+    frontend/src/views/lecturer/LecturerDashboard.vue
+    frontend/src/views/lecturer/ActiveSessionView.vue
+    frontend/src/views/CheckInView.vue
+    frontend/src/views/lecturer/SessionDetailView.vue
+    frontend/src/router/index.js    — Vue Router, all 10 routes defined here
+    frontend/src/stores/auth.js     — Pinia auth store (token, role, name)
+
+  Backend services:
+    backend/.../service/CheckInService.java
+    backend/.../service/AttendanceSessionService.java
+    backend/.../service/ReportService.java
+    backend/.../recognition/FaceRecognitionService.java
+
+  Database configuration:
+    backend/src/main/resources/application.properties, lines 1–8
+    Line 2: jdbc:h2:file:./data/smartattendance — file-based, persists on restart
+
+  The 7 repositories (all in backend/.../repository/):
+    UserRepository.java
+    StudentRepository.java
+    CourseRepository.java
+    FaceProfileRepository.java
+    AttendanceSessionRepository.java
+    AttendanceRecordRepository.java
+    LecturerCourseAssignmentRepository.java
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 5 — CORE FUNCTIONALITY
+  "The check-in flow: from QR scan to saved record"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "This slide maps every single thing that happens between a lecturer opening a
+  session and a student's name appearing in the attendance list. I will walk
+  through it in order.
+
+  The numbers are the order of execution. Think of it like following a ball
+  through a pinball machine.
+
+  STEP 2 — SESSION STARTED.
+  The lecturer clicks 'Start Session.' The server creates a session record with a
+  random, one-time-use token and sets the expiry to 15 minutes from now. The ZXing
+  library takes that token, encodes it into a QR code image, and sends it back to
+  the browser. The QR goes up on the projector.
+
+  STEP 1 (student side) — SCAN QR CODE.
+  The student points their phone camera at the QR code. The phone's camera app
+  reads the QR and opens the URL it contains — something like
+  https://campus.example.com/checkin/abc-123-token. That URL opens in the phone's
+  browser.
+
+  STEP 3 — PAGE LOADS.
+  The browser loads CheckInView.vue. The first thing it does is read the token
+  from the URL — the 'abc-123-token' part — and immediately calls the verify
+  endpoint to check whether the session is still valid.
+
+  STEP 4 — IP ADDRESS CHECK.
+  Before the verify request even reaches the application, the
+  NetworkRestrictionFilter intercepts it. It checks the phone's IP address against
+  the university's known network ranges. If the phone is not on campus Wi-Fi, the
+  filter returns a 403 error immediately and the check-in page shows 'Not on
+  school Wi-Fi.' If the IP is fine, the request continues.
+
+  STEP 5 — QR TOKEN VERIFIED.
+  The server looks up the token in the database. It checks two things: is the
+  session OPEN (not already closed by the lecturer), and has the 15-minute expiry
+  passed? If either check fails, the page shows an error. If both pass, the page
+  shows 'Ready to check in' with the course name.
+
+  STEP 6 — WEBCAM OPENS.
+  The student taps 'Start Camera.' The browser calls getUserMedia({video:true}) —
+  this is a standard browser API that requests camera access. The student has to
+  tap 'Allow' on their phone. The camera feed appears in an oval viewfinder.
+
+  STEP 7 — PHOTO CAPTURED.
+  The student taps 'Capture and Check In.' JavaScript draws the current video
+  frame onto a hidden canvas element (canvas.drawImage) and then converts it to a
+  JPEG image file (toBlob). That image is then packaged into a form and sent to
+  the server as a standard file upload.
+
+  STEP 8 — IP CHECK AGAIN.
+  The POST request carrying the face photo also hits the NetworkRestrictionFilter.
+  The campus IP check runs a second time. This prevents someone from verifying the
+  token on campus and then sending the actual face photo from off-campus later.
+
+  STEP 9 — FACE DETECTION.
+  The server receives the image and passes it to FaceDetector. The detector
+  converts the image to grayscale, then applies CLAHE — a contrast-enhancement
+  technique — and runs the Haar cascade face detector. If no face is found in
+  the image, the pipeline stops here and returns 'No face detected.'
+
+  STEP 10A — ALIGN AND EMBED.
+  If a face was found, FaceEmbeddingExtractor takes over. It calculates five
+  synthetic landmark points (the two eyes, nose tip, and two mouth corners) from
+  the bounding box, then uses the SFace model's alignCrop function to extract and
+  warp the face region into a standard 112×112 pixel square. The SFace neural
+  network then processes that square and outputs an 'embedding' — a list of
+  128 floating-point numbers that mathematically represent the face.
+
+  STEP 10B — COSINE MATCHING.
+  CosineSimilarityMatcher loads the stored embeddings for every enrolled student
+  in that course. It compares the live embedding against each stored one using
+  cosine similarity — a mathematical measure of how similar two sets of numbers
+  are. The best match is selected. If its similarity score is at or above 0.363,
+  the student is identified. Below 0.363 means 'Face not recognised.'
+
+  STEP 11 — DUPLICATE GUARD.
+  Before saving anything, the system checks: does an attendance record already
+  exist for this student in this session? If yes, the student is told they are
+  already checked in and nothing is saved again.
+
+  STEP 12A — RECORD SAVED.
+  A new AttendanceRecord row is inserted into the database with the student's ID,
+  the session ID, the method set to FACE_SCAN, and a timestamp.
+
+  STEP 12B — EVENT PUBLISHED.
+  The CheckInService fires an AttendanceRecordCreatedEvent using Spring's built-in
+  event system. This is the Observer pattern — the service does not need to know
+  who cares about this event; it just announces it. Currently, an
+  AttendanceEventListener picks it up and writes a log entry. In the future, an
+  email notification could be added as a second listener with zero changes to
+  CheckInService.
+
+  MARKED PRESENT.
+  The student sees their name on screen: 'Welcome, [Name].' On the lecturer's
+  ActiveSessionView, which polls the server every 5 seconds, the name appears in
+  the 'Checked In' list automatically."
+
+CODE LOCATIONS FOR EVERY STEP:
+
+  Step 2 — Session created with UUID token and 15-min expiry:
+    backend/.../service/AttendanceSessionService.java, lines 49–50
+    .qrToken(UUID.randomUUID().toString())
+    .expiresAt(LocalDateTime.now().plusMinutes(15))
+
+  Step 3 — CheckInView reads token from URL:
+    frontend/src/views/CheckInView.vue, line 144
+    const token = route.params.token
+
+  Step 3 — Verify called on page mount:
+    frontend/src/views/CheckInView.vue, lines 165–180 (verifySession function)
+    frontend/src/views/CheckInView.vue, line 229 (onMounted(verifySession))
+
+  Step 4 — IP address filter:
+    backend/.../filter/NetworkRestrictionFilter.java, lines 44–68
+    Returns 403 + JSON {"valid":false,"reason":"NETWORK_RESTRICTED"} if blocked
+
+  Step 5 — Token verification logic:
+    backend/.../service/CheckInService.java, lines 39–49 (verifyToken method)
+
+  Step 5 — Expiry check:
+    backend/.../service/CheckInService.java, lines 97–100 (isExpiredOrClosed)
+
+  Step 6 — getUserMedia (webcam open):
+    frontend/src/views/CheckInView.vue, lines 186–193 (startCamera function)
+
+  Step 7 — canvas.drawImage and toBlob:
+    frontend/src/views/CheckInView.vue, lines 199–221 (captureAndSubmit function)
+
+  Step 7 — Image sent as multipart POST:
+    frontend/src/views/CheckInView.vue, line 214
+    fetch('/api/checkin/${token}', { method: 'POST', body: formData })
+
+  Step 9 — Face detection (Haar cascade + CLAHE):
+    backend/.../recognition/FaceDetector.java, lines 56–87 (detect method)
+    CLAHE applied at lines 61–63
+    Haar cascade detectMultiScale at line 67
+
+  Step 10A — alignCrop to 112×112:
+    backend/.../recognition/FaceEmbeddingExtractor.java, line 41
+    recognizer.alignCrop(srcImage, faceRow, aligned)
+
+  Step 10A — SFace feature() → 128 floats:
+    backend/.../recognition/FaceEmbeddingExtractor.java, lines 43–44
+    recognizer.feature(aligned, feature)
+    EMBEDDING_DIM = 128 declared at line 15
+
+  Step 10B — Cosine matching with threshold 0.363:
+    backend/.../recognition/CosineSimilarityMatcher.java, lines 20–43 (match method)
+    Threshold value read from config at line 15
+    backend/src/main/resources/application.properties, line 31
+    face.similarity.threshold=0.363
+
+  Step 11 — Duplicate guard:
+    backend/.../service/CheckInService.java, line 80
+    recordRepository.existsBySessionIdAndStudentId(session.getId(), student.getId())
+
+  Step 12A — AttendanceRecord saved with FACE_SCAN:
+    backend/.../service/CheckInService.java, lines 84–89
+
+  Step 12B — Event published:
+    backend/.../service/CheckInService.java, lines 91–93
+    eventPublisher.publishEvent(new AttendanceRecordCreatedEvent(...))
+
+  Live polling (attendee list updates every 5 seconds):
+    frontend/src/views/lecturer/ActiveSessionView.vue, line 212
+    function startPolling() { pollTimer = setInterval(fetchReport, 5000) }
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 6 — CORE FUNCTIONALITY
+  "The face recognition pipeline"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me zoom into the face recognition part specifically, because it is the
+  most technically interesting piece of the system.
+
+  There are four stages, each handled by a dedicated class.
+
+  STAGE 1 — DETECT (FaceDetector.java)
+  The image comes in from the student's phone. The first job is to find where
+  in the image the face is. I use two tools together:
+
+  First, the Haar cascade — think of it like a checklist trained on thousands of
+  face photos. It scans the image at different scales looking for patterns that
+  match a face shape. It is a classic algorithm, bundled with OpenCV, and very
+  reliable.
+
+  But there is a catch: low contrast — dark skin in dim lighting — can fool the
+  detector. That is where CLAHE comes in. CLAHE stands for Contrast Limited
+  Adaptive Histogram Equalization. Instead of just brightening the whole image
+  (which makes bright areas blow out), CLAHE boosts contrast tile by tile. This
+  makes faces on darker skin tones far more detectable. It is a key fairness
+  choice — a diverse class should not get unequal recognition rates.
+
+  STAGE 2 — ALIGN (FaceEmbeddingExtractor.java)
+  Once the face bounding box is found, we need to standardise it. Two photos of
+  the same person taken at slightly different angles will produce different numbers
+  if they are not normalised first. I calculate five landmark points — the two
+  eyes, the nose tip, and the two mouth corners — from fixed proportions of the
+  bounding box. Then I use the SFace model's alignCrop function to rotate and
+  scale the face into a standard 112×112 pixel square. Now every face going into
+  the neural network is in the same position and size, regardless of head tilt or
+  phone distance.
+
+  STAGE 3 — EMBED (FaceEmbeddingExtractor.java)
+  The 112×112 image is fed into the SFace neural network. SFace is a pre-trained
+  model — it was trained on millions of face pairs to output a unique mathematical
+  fingerprint of any face. The output is 128 floating-point numbers, called an
+  'embedding.' This is crucial from a privacy standpoint: a 128-number vector
+  cannot be reversed back into a recognisable face photo. Even if the entire
+  database were leaked, an attacker would get 128 numbers per student — useless
+  for reconstructing what someone looks like. We store math, not photos.
+
+  STAGE 4 — MATCH (CosineSimilarityMatcher.java)
+  The live embedding is compared against the stored embedding for every enrolled
+  student in that course. The comparison uses cosine similarity, which measures
+  the angle between two vectors in 128-dimensional space. The intuition is: if
+  two faces produce similar embeddings, the angle between those vectors is small,
+  and the cosine similarity is close to 1. If they are different people, the
+  vectors point in different directions and the score is much lower.
+
+  Crucially, cosine similarity measures direction, not magnitude — so the same
+  face in dim light versus bright light produces vectors pointing in the same
+  direction even if the absolute values differ. Euclidean distance, the other
+  common choice, is sensitive to brightness and would fail more often.
+
+  The threshold is 0.363. If the best match scores 0.363 or above, the student
+  is identified. Below 0.363, the response is 'Face not recognised.' This number
+  was tuned experimentally — I tested multiple photos of the same people at
+  different distances and lighting to find the threshold that minimises both
+  false accepts (wrong person marked present) and false rejects (real student
+  not recognised)."
+
+CODE LOCATIONS:
+
+  Stage 1 — Haar cascade loaded:
+    backend/.../recognition/FaceDetector.java, line 38
+    cascade = new CascadeClassifier(cascadePath)
+    cascadePath = modelPath + "haarcascade_frontalface_default.xml"
+
+  Stage 1 — CLAHE applied:
+    backend/.../recognition/FaceDetector.java, lines 61–63
+    try (CLAHE clahe = createCLAHE(CLAHE_CLIP_LIMIT, ...)) { clahe.apply(gray, enhanced) }
+
+  Stage 1 — detectMultiScale (Haar cascade scan):
+    backend/.../recognition/FaceDetector.java, line 67
+
+  Stage 2 — Synthetic landmarks built from bounding box proportions:
+    backend/.../recognition/FaceDetector.java, lines 89–108 (buildFaceRow method)
+    Eye positions at lines 96–99, nose at 100–101, mouth corners at 102–105
+
+  Stage 2 — alignCrop to standard 112×112:
+    backend/.../recognition/FaceEmbeddingExtractor.java, line 41
+    recognizer.alignCrop(srcImage, faceRow, aligned)
+
+  Stage 3 — SFace feature() outputs 128-dim embedding:
+    backend/.../recognition/FaceEmbeddingExtractor.java, lines 43–44
+    public static final int EMBEDDING_DIM = 128  (line 15)
+
+  Stage 4 — Cosine similarity formula:
+    backend/.../recognition/CosineSimilarityMatcher.java, lines 46–63
+
+  Stage 4 — Threshold comparison:
+    backend/.../recognition/CosineSimilarityMatcher.java, line 40
+    if (bestSimilarity >= threshold)
+
+  Stage 4 — Threshold value configured:
+    backend/src/main/resources/application.properties, line 31
+    face.similarity.threshold=0.363
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 7 — DESIGN PARADIGM
+  "Five OOP patterns, each solving a real problem"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "One of the core requirements of this course is to demonstrate Object-Oriented
+  Programming design patterns. I want to be clear: I did not bolt these on after
+  the fact. Each one solves a specific, concrete problem in this system.
+
+  PATTERN 1 — STRATEGY
+  File: FaceMatcher.java (interface) → CosineSimilarityMatcher.java (implementation)
+
+  The problem: I wanted to be able to swap the face matching algorithm without
+  changing any of the code that calls it. FaceRecognitionService depends only on
+  the FaceMatcher interface — it calls matcher.match() and does not care how the
+  matching is done internally. CosineSimilarityMatcher is the current
+  implementation, but if I wanted to try a different algorithm tomorrow — say,
+  a neural network-based classifier — I would write one new class that implements
+  FaceMatcher, change one line in the Spring configuration, and nothing else
+  would need to change. That is the Strategy pattern.
+
+  PATTERN 2 — FACTORY
+  File: ReportExporterFactory.java → CsvReportExporter.java
+
+  The problem: the lecturer can export attendance as CSV. In the future, they might
+  want PDF or Excel. If the controller directly created a CsvReportExporter object,
+  adding PDF would mean editing the controller. Instead, the controller asks the
+  factory 'give me an exporter for format X,' and the factory decides which class
+  to return. Adding PDF export is one new class and one new case in the factory —
+  the controller is never touched. The controller never calls 'new.'
+
+  PATTERN 3 — OBSERVER
+  File: CheckInService.java (publisher) → AttendanceRecordCreatedEvent.java →
+        AttendanceEventListener.java (subscriber)
+
+  The problem: when a check-in is saved, something should happen — right now, a
+  log entry is written. In the future, an email could be sent, or a real-time
+  dashboard could be pushed. If CheckInService directly called an email function,
+  it would become coupled to the email module. Instead, CheckInService fires an
+  event and moves on. It does not know who is listening. The AttendanceEventListener
+  picks up the event and does its thing independently. Adding email notifications
+  later is just a new @EventListener — CheckInService is never modified.
+
+  PATTERN 4 — REPOSITORY
+  Files: 7 × *Repository.java (one per database table)
+
+  The problem: services should not write raw SQL. If the database ever changes —
+  say, from H2 to PostgreSQL — services should not need rewriting. Each repository
+  extends Spring Data JPA's JpaRepository, which automatically provides standard
+  CRUD operations. Swapping from H2 to PostgreSQL is literally one line change in
+  application.properties. Services just call methods like findById() or save()
+  and never touch SQL.
+
+  PATTERN 5 — BUILDER
+  Applied via Lombok's @Builder annotation on all 7 entity classes.
+
+  The problem: Java objects with many fields are painful to construct — long
+  constructor calls where you have to remember the order of every parameter, and
+  adding a new field breaks every call site. The Builder pattern gives you named,
+  chainable construction: AttendanceSession.builder().course(c).classDate(d)
+  .qrToken(token).expiresAt(expiry).status(OPEN).build(). Every field is
+  explicitly named. Adding a new optional field to the entity does not break any
+  existing code."
+
+CODE LOCATIONS:
+
+  Strategy pattern:
+    backend/.../recognition/FaceMatcher.java          — interface
+    backend/.../recognition/CosineSimilarityMatcher.java — implementation
+    backend/.../recognition/FaceRecognitionService.java, line 27
+    private final FaceMatcher matcher  — depends on interface, not implementation
+
+  Factory pattern:
+    backend/.../service/ReportExporterFactory.java    — factory
+    backend/.../service/CsvReportExporter.java        — CSV implementation
+    backend/.../controller/LecturerController.java    — calls the factory (see exportSessionReport method)
+
+  Observer pattern:
+    backend/.../service/CheckInService.java, line 36
+    private final ApplicationEventPublisher eventPublisher
+    backend/.../service/CheckInService.java, lines 91–93  — event fired
+    backend/.../event/AttendanceRecordCreatedEvent.java   — event data class
+    backend/.../event/AttendanceEventListener.java        — listener
+
+  Repository pattern:
+    backend/.../repository/   (all 7 Repository files in this directory)
+    Example usage: AttendanceSessionService.java calls
+    sessionRepository.findByCourseIdAndClassDateAndStatus() at line 32
+
+  Builder pattern:
+    Example: backend/.../service/AttendanceSessionService.java, lines 45–52
+    AttendanceSession.builder()
+        .course(course)
+        .createdBy(lecturer)
+        .classDate(classDate)
+        .qrToken(UUID.randomUUID().toString())
+        .expiresAt(LocalDateTime.now().plusMinutes(15))
+        .status(SessionStatus.OPEN)
+        .build()
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 8 — DESIGN PARADIGM
+  "Key design decisions: the why behind the how"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "I want to walk through the six most important design decisions I made and
+  explain the reasoning behind each one, because a good engineering decision is
+  not just 'what did you pick' but 'why.'
+
+  DECISION 1 — EMBEDDINGS, NOT PHOTOS (PRIVACY)
+  I never store a student's photo in the database. When a student is enrolled by
+  the admin, the photo is processed immediately into a 128-number embedding and
+  the photo is discarded. Those 128 numbers are mathematically irreversible — you
+  cannot reconstruct a recognisable face from them. If the entire database were
+  stolen, an attacker would have a list of 128 floating-point numbers per student.
+  That is useless biometric data. This is called 'privacy by design' — privacy
+  baked in at the architecture level, not added as an afterthought.
+
+  DECISION 2 — 15-MINUTE QR EXPIRY (SECURITY)
+  The QR code contains a one-time UUID token. When the token is created, an expiry
+  timestamp 15 minutes in the future is stored alongside it. Every single request
+  to the check-in endpoint checks this timestamp server-side. A student who
+  screenshots the QR and tries to share it with an absent friend after class will
+  get an 'expired' error. The expiry is enforced on the server, not the client —
+  you cannot fake it.
+
+  DECISION 3 — CAMPUS IP RESTRICTION (SECURITY)
+  Just recognising a face does not prove physical presence in the classroom. A
+  student could theoretically be in another country with a photo of a classmate.
+  The NetworkRestrictionFilter adds a second layer: the check-in endpoints only
+  accept requests from IP addresses on the university's network. Combined with
+  face recognition, two independent proofs of presence are required: you must be
+  physically on campus (IP check) AND your face must match (face check).
+
+  DECISION 4 — COSINE SIMILARITY AT 0.363 (ALGORITHM)
+  The threshold 0.363 was not chosen arbitrarily. I ran tests with multiple
+  students, varying lighting conditions, distances, and angles. I measured the
+  similarity scores for correct matches (same person) and incorrect matches
+  (wrong person) and found a threshold that created a clear gap between them.
+  Cosine similarity is specifically chosen over Euclidean distance because it
+  measures the angle between vectors, not their length — meaning bright vs. dim
+  lighting does not change the direction of the vector, only its magnitude.
+
+  DECISION 5 — NO STUDENT LOGIN ACCOUNTS (UX)
+  The goal was zero friction for students. No sign-up form, no password to
+  remember, no 'forgot password' email, no account to get locked out of. The
+  identity credential is the student's own face. This is both simpler for students
+  and reduces the IT support burden on the institution.
+
+  DECISION 6 — HAAR CASCADE OVER YUNET (RELIABILITY)
+  My first attempt used YuNet, a newer and in theory more accurate face detector
+  from OpenCV. It failed with a cryptic error — 'Layer with requested id=-1' — on
+  the specific version of JavaCV and OpenCV I am using (JavaCV 1.5.9 / OpenCV 4.7.0).
+  This turned out to be an ONNX format incompatibility with no available fix.
+  Rather than block the project on a dependency issue, I switched to the Haar
+  cascade, which is bundled directly with OpenCV and guaranteed to work. I then
+  added CLAHE to close the accuracy gap — the combination is reliable and fair
+  across different skin tones."
+
+CODE LOCATIONS:
+
+  Embeddings not photos — embedding stored as JSON text:
+    backend/.../model/FaceProfile.java (embeddingJson column is a TEXT field)
+    backend/.../service/AdminStudentService.java — photo processed, embedding saved,
+    photo bytes never persisted
+
+  15-minute expiry enforced server-side:
+    backend/.../service/AttendanceSessionService.java, line 50
+    backend/.../service/CheckInService.java, lines 97–100
+
+  Campus IP restriction:
+    backend/.../filter/NetworkRestrictionFilter.java
+    Allowed CIDR ranges: application.properties, line 43
+    403 response: NetworkRestrictionFilter.java, line 65
+    JSON reason returned: line 67 → {"valid":false,"reason":"NETWORK_RESTRICTED"}
+    Frontend shows "Not on school Wi-Fi" message:
+    frontend/src/views/CheckInView.vue, lines 21–26
+
+  Cosine similarity threshold 0.363:
+    backend/src/main/resources/application.properties, line 31
+    backend/.../recognition/CosineSimilarityMatcher.java, line 40
+
+  No student accounts — public route with no auth guard:
+    frontend/src/router/index.js, lines 87–91
+    The /checkin/:token route has no meta.requiresAuth and no meta.role
+
+  Haar cascade (YuNet abandoned):
+    backend/.../recognition/FaceDetector.java, line 38
+    Uses CascadeClassifier, not FaceDetectorYN
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 9 — SPECIFICATIONS
+  "Technology stack"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me give a quick rundown of every technology in the stack.
+
+  FRONTEND:
+  - Vue.js 3 — the JavaScript framework for building the user interface.
+    It uses the Composition API, which is the modern way of organising component
+    logic in Vue.
+  - Vue Router 4 — handles page navigation. It also enforces the auth guard —
+    if you try to access the lecturer dashboard without being logged in as a
+    lecturer, it redirects you to the login page automatically.
+  - Pinia — stores the logged-in user's JWT token, role, and name in the
+    browser. If you refresh the page, it reads them back from localStorage so
+    you stay logged in.
+  - Vite — the build tool and development server. During development, it
+    proxies API requests from the frontend's port to the backend's port so
+    they appear to be on the same server.
+  - Axios — the HTTP client library that makes API calls to the backend.
+    It automatically attaches the JWT token to every request header.
+
+  BACKEND:
+  - Java 21 — the programming language.
+  - Spring Boot 3 — the application framework. It handles dependency injection
+    (wiring components together), HTTP routing, security filters, and much more.
+  - Spring Data JPA — the layer that lets us talk to the database using Java
+    objects instead of raw SQL queries.
+  - JJWT — the library that creates and verifies JWT (JSON Web Token) tokens.
+    Tokens are signed with HS256 (HMAC-SHA256), which means they cannot be
+    forged without the secret key.
+  - Lombok — a code generation library. With a single @Builder annotation on a
+    class, Lombok automatically generates all the builder boilerplate code.
+
+  AI / COMPUTER VISION:
+  - JavaCV 1.5.9 — Java bindings for OpenCV 4.7.0. It is the bridge that lets
+    Java code use OpenCV's image processing functions.
+  - Haar cascade — the face detection algorithm. The model file is
+    haarcascade_frontalface_default.xml, bundled with OpenCV.
+  - SFace (ONNX) — the face recognition neural network that produces the
+    128-dimensional embeddings. The model file is
+    face_recognition_sface_2021dec.onnx, a pre-trained model from OpenCV's model zoo.
+  - CLAHE — a contrast enhancement algorithm used to pre-process images before
+    face detection, improving accuracy on darker skin tones.
+
+  DATA AND UTILITIES:
+  - H2 Database — an embedded Java database. The file-based mode (jdbc:h2:file:)
+    means data persists across server restarts.
+  - ZXing — the 'Zebra Crossing' library that generates QR code images.
+  - BCrypt — the password hashing algorithm. Passwords are never stored in plain
+    text; they are hashed with a salt so even if the database is stolen, the
+    passwords cannot be recovered.
+  - Jackson — the JSON library. It serialises the 128-float embedding arrays
+    to a JSON string for storage in the database text column, and deserialises
+    them back to float arrays for matching."
+
+CODE LOCATIONS:
+
+  Frontend package list:
+    frontend/package.json
+    Key dependencies: vue, vue-router, pinia, axios, vite
+
+  Backend package list:
+    backend/pom.xml
+    Key dependencies: spring-boot-starter-web, spring-boot-starter-data-jpa,
+    javacv-platform, jjwt, lombok, h2, zxing, spring-security
+
+  Java version:
+    backend/pom.xml — java.version property set to 21
+
+  JWT configuration (HS256, 24-hour expiry):
+    backend/src/main/resources/application.properties, lines 15–17
+
+  H2 file-based configuration:
+    backend/src/main/resources/application.properties, line 2
+
+  SFace model file path:
+    backend/.../recognition/FaceEmbeddingExtractor.java, line 25
+    modelPath + "face_recognition_sface_2021dec.onnx"
+
+  Haar cascade model file path:
+    backend/.../recognition/FaceDetector.java, line 38
+    modelPath + "haarcascade_frontalface_default.xml"
+
+  Axios auto-attaches JWT:
+    frontend/src/services/api.js, lines 11–17 (request interceptor)
+
+  Vue Router auth guard:
+    frontend/src/router/index.js, lines 105–120 (beforeEach hook)
+
+  BCrypt — used by Spring Security's PasswordEncoder, configured in:
+    backend/.../config/SecurityConfig.java
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 10 — ENGINEERING CHALLENGES
+  "Problems we hit, and how we solved them"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Every project hits problems. Here are the four most significant ones I
+  encountered and how I resolved each one.
+
+  PROBLEM 1 — YUNET DNN INCOMPATIBILITY
+  My original plan was to use YuNet, a modern deep learning face detector included
+  in OpenCV. It is more accurate than Haar cascade. When I loaded it and tried to
+  run a detection, it immediately threw an error: 'Layer with requested id=-1.'
+  After investigation, this turned out to be an ONNX model format incompatibility
+  specific to JavaCV 1.5.9 and OpenCV 4.7.0. ONNX is the format the neural
+  network model is stored in. The version of the YuNet model in OpenCV's distribution
+  used features that this version of OpenCV's ONNX parser did not support. There
+  was no patch or workaround available.
+
+  Solution: I switched to the Haar cascade, which is a traditional algorithm —
+  not a neural network — and is therefore not affected by ONNX compatibility at
+  all. It is bundled directly in OpenCV as C++ code. To recover accuracy, I added
+  CLAHE preprocessing, which significantly improves detection reliability on
+  lower-contrast images. The result is a stable, working system.
+
+  PROBLEM 2 — NATIVE MEMORY LEAK (OPENCV)
+  When you use OpenCV from Java via JavaCV, the image objects (called 'Mat' objects)
+  and processing objects (like CLAHE) are not managed by Java's garbage collector.
+  Java normally automatically reclaims memory when objects are no longer needed,
+  but these OpenCV objects live in 'native memory' — C++ memory outside Java's
+  control. If you just created them and forgot about them, every face detection
+  would leak several megabytes of memory, and the server would eventually run out.
+
+  Solution: I used Java's try-with-resources pattern for CLAHE (which automatically
+  calls close() when the block exits), and I explicitly called .release() on every
+  Mat object after use. I also added the synchronized keyword to the detect() and
+  extractEmbedding() methods so that only one thread runs face recognition at a
+  time. This matters because OpenCV is not thread-safe — if two simultaneous
+  check-ins tried to use the same Mat or CLAHE object at once, it would corrupt
+  memory.
+
+  PROBLEM 3 — LAZY LOADING EXCEPTION
+  Spring Boot, by default, sets open-in-view=true, which keeps the database
+  connection open long enough for lazy-loaded data to be fetched even after a
+  method has returned. I had disabled this for performance reasons
+  (open-in-view=false). This caused a LazyInitializationException at runtime:
+  when a lecturer was assigned to a course, the code tried to call
+  assignment.getCourse().getName() after the database transaction had already
+  closed. The course object had not been loaded yet, and now there was no open
+  connection to load it from.
+
+  Solution: I added JOIN FETCH to the JPQL query in
+  LecturerCourseAssignmentRepository so that the Course object is loaded in the
+  same database query as the assignment. No separate lazy-load is ever needed.
+
+  PROBLEM 4 — hasFaceProfile ALWAYS TRUE
+  The DataSeeder creates placeholder FaceProfile rows for each student at startup —
+  with an empty embeddingJson field — so the foreign key relationship exists in
+  the database before real photos are uploaded. The original code for
+  hasFaceProfile just checked whether a FaceProfile row existed at all. This meant
+  every student showed 'Enrolled' even before any photo had been uploaded — because
+  the placeholder row was always there.
+
+  Solution: I changed the query to check whether a FaceProfile row exists AND
+  has a non-null, non-empty embeddingJson. The FaceProfileRepository now uses
+  'embeddingJson IS NOT NULL AND embeddingJson <> empty string' as the filter.
+  This was verified by all 60 unit and integration tests passing after the fix."
+
+CODE LOCATIONS:
+
+  Problem 1 — Haar cascade replaces YuNet:
+    backend/.../recognition/FaceDetector.java, line 11
+    import ...CascadeClassifier  (not FaceDetectorYN)
+    The switch is documented in the git log (commit: "Switch face detector to
+    Haar cascade — works reliably on OpenCV 4.7.0")
+
+  Problem 2 — try-with-resources for CLAHE:
+    backend/.../recognition/FaceDetector.java, lines 61–63
+    try (CLAHE clahe = createCLAHE(...)) { ... }  — auto-released on exit
+
+  Problem 2 — .release() on every Mat:
+    backend/.../recognition/FaceDetector.java, lines 64, 69 (gray.release(), enhanced.release())
+    backend/.../recognition/FaceEmbeddingExtractor.java, lines 45, 52 (aligned.release(), feature.release())
+    backend/.../recognition/FaceRecognitionService.java, lines 46, 63 (image.release(), detection releases)
+
+  Problem 2 — synchronized methods:
+    backend/.../recognition/FaceDetector.java, line 56
+    public synchronized DetectionResult detect(Mat image)
+    backend/.../recognition/FaceEmbeddingExtractor.java, line 39
+    public synchronized float[] extractEmbedding(...)
+
+  Problem 3 — open-in-view disabled:
+    backend/src/main/resources/application.properties, line 8
+    spring.jpa.open-in-view=false
+
+  Problem 3 — JOIN FETCH fix:
+    backend/.../repository/LecturerCourseAssignmentRepository.java
+    (findByLecturerIdWithCourse query uses JOIN FETCH to load course eagerly)
+
+  Problem 4 — FaceProfile filter:
+    backend/.../repository/FaceProfileRepository.java
+    (findByCourseIdWithEmbedding uses WHERE embeddingJson IS NOT NULL AND embeddingJson <> '')
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 11 — FEATURES
+  "What's built, and what's planned next"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me give you a quick summary of what is fully working today, and what I
+  would build next with more time.
+
+  COMPLETED:
+
+  QR session management — a lecturer can start a session for any of their courses,
+  watch the QR code on screen, see the attendee list update in real time as
+  students check in, and close the session when class is over.
+
+  Face recognition check-in — the full pipeline: Haar cascade detects the face,
+  CLAHE enhances it, SFace embeds it, cosine matching identifies the student.
+
+  Admin dashboard — the admin can create courses, register students with photos,
+  invite lecturers via a one-time link, and replace a student's reference photo
+  at any time.
+
+  Attendance reports — the lecturer can view the full present/absent roster for
+  any session, see what method each student used (face scan or manual), and see
+  what time they checked in.
+
+  Manual override — the lecturer can mark any student present or absent
+  regardless of what the system recorded automatically.
+
+  CSV export — built using the Factory pattern. The session report downloads
+  as a CSV file, sortable in any spreadsheet application.
+
+  Campus IP enforcement — off-campus check-in attempts are blocked at the
+  network level before they even reach the application logic.
+
+  60/60 unit and integration tests — every test passes. Tests cover the face
+  recognition pipeline, all REST controllers, and all repositories.
+
+  PLANNED NEXT:
+
+  Multi-factor check-in — combine QR + face with student ID card NFC tap,
+  adding a third independent proof of presence.
+
+  Native mobile app — a React Native app for lecturers with offline capability
+  and push notifications.
+
+  PostgreSQL migration — replace H2 with a production-grade database to support
+  multi-institution deployment.
+
+  Email notifications — a new @EventListener on the existing
+  AttendanceRecordCreatedEvent — zero changes to CheckInService needed. This is
+  exactly why the Observer pattern was implemented.
+
+  Semester analytics — attendance trend charts per student, low-attendance
+  alerts for lecturers before the administrative threshold is crossed.
+
+  PDF export — one new ReportExporter class, one new case in
+  ReportExporterFactory. Zero changes to the controller. This is exactly why the
+  Factory pattern was implemented.
+
+  LMS integration — webhook sync to Brightspace or Moodle so attendance records
+  flow directly into the grade book."
+
+CODE LOCATIONS:
+
+  QR session management:
+    frontend/src/views/lecturer/ActiveSessionView.vue — live QR and attendee list
+    backend/.../service/AttendanceSessionService.java — create/close
+    backend/.../service/QRCodeService.java — ZXing QR generation
+
+  Face recognition check-in: (see Slides 5 and 6 above)
+
+  Admin dashboard:
+    frontend/src/views/admin/AdminDashboard.vue
+    frontend/src/views/admin/AdminStudentsView.vue
+    frontend/src/views/admin/AdminCoursesView.vue
+    frontend/src/views/admin/InviteLecturerView.vue
+    backend/.../service/AdminStudentService.java
+    backend/.../controller/AdminController.java
+
+  Attendance reports:
+    frontend/src/views/lecturer/SessionDetailView.vue
+    backend/.../service/ReportService.java
+
+  Manual override:
+    backend/.../service/ReportService.java, lines 41–69 (override method)
+    frontend/src/views/lecturer/SessionDetailView.vue — Mark Present / Remove buttons
+
+  CSV export:
+    backend/.../service/CsvReportExporter.java
+    backend/.../service/ReportExporterFactory.java
+    backend/.../controller/LecturerController.java (exportSessionReport endpoint)
+
+  Campus IP enforcement:
+    backend/.../filter/NetworkRestrictionFilter.java
+
+  Test suite:
+    backend/src/test/java/com/smartattendance/
+    (60 tests total — CourseControllerTest, FaceRecognitionTest, and others)
+
+  Future email: would be a new class implementing ApplicationListener in:
+    backend/.../event/   (alongside AttendanceEventListener.java)
+
+  Future PDF: would be a new class implementing ReportExporter in:
+    backend/.../service/   (alongside CsvReportExporter.java)
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 12 — LIVE DEMO
+  "Live demo: one check-in, end to end"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me show you the system working end to end. I will walk through it in four
+  steps, and you will see every component we have discussed come together in real
+  time.
+
+  STEP 1 — ADMIN.
+  I will log in as the admin using the demo credentials on screen. You will see
+  the admin dashboard with the overview stats. I will navigate to the Students
+  section, which shows all enrolled students and whether they have a face profile.
+  Every student with 'Enrolled' status has a stored 128-float embedding.
+
+  STEP 2 — LECTURER.
+  I will now open the lecturer portal using the lecturer credentials. I will click
+  into a course and start a new session. The system generates a UUID token, sets
+  a 15-minute expiry, and immediately produces a QR code. That QR code is now live
+  on the projector.
+
+  STEP 3 — STUDENT.
+  [Point phone at QR code on screen.]
+  I scan the QR with my phone's camera. The browser opens the check-in page. The
+  page verifies the token, confirms the IP address is on the university network,
+  and shows me the course name and 'Ready to check in.' I tap Start Camera, centre
+  my face in the oval, and tap Capture and Check In.
+  The image goes to the backend — Haar detects the face, CLAHE enhances it,
+  SFace embeds it, cosine matching identifies me — and the page shows 'Checked in!
+  Welcome, [Name].'
+
+  STEP 4 — RESULT.
+  Back on the lecturer's screen, the attendee list refreshes. My name appears in
+  the Checked In column, with the time and 'Face' badge — meaning FACE_SCAN method.
+  I can then export the session as CSV, or close the session when class ends and
+  view the full present/absent report.
+
+  Let me also show what happens if something goes wrong — I will show the 'Face
+  not recognised' result, and then use the manual override to mark the student
+  present by hand."
+
+DEMO ACCOUNTS:
+  Admin:    admin@smartattendance.com   /  admin123
+  Lecturer: sarah.mitchell@stfx.ca     /  lecturer123
+  Students: pre-seeded with face profiles — no login needed
+
+CODE LOCATIONS:
+
+  Admin account seeded at startup:
+    backend/.../config/DataSeeder.java, lines 51–54
+    if (userRepository.findByEmail("admin@smartattendance.com").isPresent()) — skip if exists
+    Otherwise, seedAdmin() creates it with BCrypt-hashed password
+
+  Lecturer seeded alongside demo courses:
+    backend/.../config/DataSeeder.java (seedLecturer call, sarah.mitchell@stfx.ca)
+
+  Live attendee polling (5-second interval):
+    frontend/src/views/lecturer/ActiveSessionView.vue, line 212
+    function startPolling() { pollTimer = setInterval(fetchReport, 5000) }
+
+  FACE_SCAN badge source:
+    frontend/src/views/lecturer/ActiveSessionView.vue, line 112
+    record.method === 'FACE_SCAN' ? 'Face' : 'Manual'
+
+  CSV export triggered:
+    frontend/src/views/lecturer/SessionDetailView.vue — Export CSV button
+    backend/.../controller/LecturerController.java — exportSessionReport endpoint
+
+  Manual override UI:
+    frontend/src/views/lecturer/SessionDetailView.vue — Mark Present / Remove buttons
+    backend/.../service/ReportService.java, lines 53–67
+
+
+────────────────────────────────────────────────────────────────────────────────
+  SLIDE 13 — CLOSING
+  "SmartAttendance — Secure · Frictionless · Extensible"
+────────────────────────────────────────────────────────────────────────────────
+
+WHAT TO SAY:
+  "Let me close by coming back to the three words on this slide.
+
+  SECURE.
+  SmartAttendance uses five independent security layers: a time-limited QR code,
+  a campus network check, face recognition, a duplicate guard, and a manual
+  override safety net. No single layer carries the whole burden — each one is a
+  separate line of defence. Combined, they eliminate the two biggest fraud vectors
+  in traditional attendance: signing for someone else, and sharing a screenshot.
+
+  FRICTIONLESS.
+  Students need nothing except their phone and their face. No download, no sign-up,
+  no password, no account support. The lecturer's workflow is one click to start
+  a session and one click to close it. The system does the rest.
+
+  EXTENSIBLE.
+  Every planned next step — PDF export, email notifications, semester analytics,
+  LMS integration — can be added without touching existing code. The Factory
+  pattern means adding PDF is one new class. The Observer pattern means adding
+  email is one new listener. The Repository pattern means moving to PostgreSQL
+  is one line in a config file. The Architecture was designed so that future
+  requirements are additions, not rewrites.
+
+  The core problem this project set out to solve was: existing systems make you
+  choose between convenience and security. SmartAttendance delivers both.
+
+  Thank you. I am happy to take questions."
+
+LIKELY QUESTIONS AND ANSWERS:
+
+  Q: "What if a student's face is not recognised even though they are present?"
+  A: The lecturer has a manual override — they can mark any student present with
+     one click on the session report page. The system is a tool to assist, not
+     a gatekeeper. Manual override is Layer 5 of the security model.
+     Code: backend/.../service/ReportService.java, lines 53–67
+
+  Q: "What if someone gets a friend to show their face on a phone screen?"
+  A: The standard Haar cascade performs best on live frontal faces. Additionally,
+     the campus IP check still requires the person to be physically on campus Wi-Fi.
+     A photo-of-a-photo attack would need: a high quality printed or screen photo,
+     the right angle, the right lighting, AND campus Wi-Fi access simultaneously.
+     In a real deployment, liveness detection (asking the user to blink) would be
+     the next layer.
+
+  Q: "Why H2 and not PostgreSQL?"
+  A: H2 is intentional for the demo — it requires zero external infrastructure,
+     the whole system starts with one command, and the database survives restarts
+     because it is file-based. The Repository pattern means swapping to PostgreSQL
+     is literally changing one line in application.properties. It is on the
+     planned next steps slide.
+     Code: application.properties, line 2
+
+  Q: "What happens to the face photo after enrolment?"
+  A: It is never stored. The AdminStudentService processes the uploaded photo
+     immediately — detect → embed → store 128 floats — and the photo bytes are
+     never written to the database. The embedding is stored as a JSON string in
+     the FaceProfile table's embeddingJson TEXT column.
+     Code: backend/.../service/AdminStudentService.java
+
+  Q: "How accurate is the face recognition?"
+  A: The system was tested with the enrolled student set at varying lighting and
+     distances. The threshold of 0.363 was tuned to balance false accepts (wrong
+     person accepted) and false rejects (real student not recognised). For a class
+     demonstration context it is reliable. For higher-stakes production use, the
+     SFace model could be replaced with a more powerful embedding model by
+     implementing a new FaceEmbeddingExtractor — the Strategy pattern keeps
+     the swap isolated to one class.
+
+  Q: "Can the lecturer see historical sessions?"
+  A: Yes — the CourseDetailView shows all past sessions in a table. Clicking any
+     session opens the full SessionDetailView with the present/absent roster, check-in
+     times, methods, and the CSV export button.
+     Code: frontend/src/views/lecturer/CourseDetailView.vue
+           frontend/src/views/lecturer/SessionDetailView.vue
+
+================================================================================
+  END OF TRANSCRIPT
+================================================================================

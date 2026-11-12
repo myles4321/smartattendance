@@ -1,58 +1,51 @@
 <template>
-  <div class="page">
-    <header class="page-header">
-      <div class="header-content">
-        <div>
-          <div class="header-top">
-            <router-link :to="{ name: 'lecturer-dashboard' }" class="back-link">← My Courses</router-link>
-          </div>
-          <h1>{{ courseName }}</h1>
-          <p class="subtitle">
-            <span class="header-code-badge">{{ courseCode }}</span>
-          </p>
+  <div class="page-content">
+    <router-link :to="{ name: 'lecturer-dashboard' }" class="page-back">
+      <ChevronLeft :size="16" />
+      My Courses
+    </router-link>
+
+    <div class="page-hdr">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.25rem;">
+          <h1 class="page-title">{{ courseName || 'Course' }}</h1>
+          <span class="badge badge-primary">{{ courseCode }}</span>
         </div>
-        <button class="logout-button" @click="logout">Sign out</button>
+        <p class="page-subtitle">Manage students and attendance sessions</p>
       </div>
-    </header>
+    </div>
 
-    <main class="page-main">
-      <!-- Tabs -->
-      <div class="tabs">
-        <button
-          class="tab-button"
-          :class="{ active: activeTab === 'students' }"
-          @click="activeTab = 'students'"
-        >Students</button>
-        <button
-          class="tab-button"
-          :class="{ active: activeTab === 'sessions' }"
-          @click="activeTab = 'sessions'"
-        >Sessions</button>
+    <div class="tabs" style="margin-bottom: 1.25rem;">
+      <button class="tab" :class="{ active: activeTab === 'students' }" @click="activeTab = 'students'">
+        Students
+        <span v-if="!studentsLoading && !studentsError" class="tab-count">{{ students.length }}</span>
+      </button>
+      <button class="tab" :class="{ active: activeTab === 'sessions' }" @click="activeTab = 'sessions'">
+        Sessions
+        <span v-if="!sessionsLoading && !sessionsError" class="tab-count">{{ sessions.length }}</span>
+      </button>
+    </div>
+
+    <div v-if="activeTab === 'students'" class="card">
+      <div v-if="studentsLoading" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
+        <div v-for="n in 5" :key="n" class="skeleton" style="height: 44px;" />
       </div>
 
-      <!-- Students tab -->
-      <section v-if="activeTab === 'students'" class="card">
-        <div class="card-header">
-          <h2>Enrolled Students</h2>
-          <span v-if="!studentsLoading && !studentsError" class="count-badge">
-            {{ students.length }} student{{ students.length !== 1 ? 's' : '' }}
-          </span>
-        </div>
-
-        <div v-if="studentsLoading" class="table-skeleton">
-          <div v-for="n in 5" :key="n" class="skeleton-row"></div>
-        </div>
-
-        <div v-else-if="studentsError" class="error-message" role="alert">
+      <div v-else-if="studentsError" class="card-body">
+        <div class="alert alert-error">
           Could not load students.
-          <button class="retry-link" @click="fetchStudents">Try again</button>
+          <button class="btn btn-sm btn-danger-soft" style="margin-left: auto;" @click="fetchStudents">Retry</button>
         </div>
+      </div>
 
-        <div v-else-if="students.length === 0" class="empty-state">
-          No students enrolled in this course yet.
-        </div>
+      <div v-else-if="students.length === 0" class="empty-state">
+        <Users :size="32" class="empty-state-icon" />
+        <p class="empty-state-title">No students enrolled</p>
+        <p class="empty-state-body">No students have been enrolled in this course yet.</p>
+      </div>
 
-        <table v-else class="data-table">
+      <div v-else class="table-wrap">
+        <table class="data-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -63,42 +56,54 @@
           </thead>
           <tbody>
             <tr v-for="student in students" :key="student.id">
-              <td>{{ student.name }}</td>
-              <td class="mono-cell">{{ student.studentId }}</td>
-              <td class="muted-cell">{{ student.email }}</td>
+              <td style="font-weight: 500;">{{ student.name }}</td>
+              <td class="mono">{{ student.studentId }}</td>
+              <td style="color: var(--text-secondary);">{{ student.email }}</td>
               <td>
-                <span class="badge" :class="student.hasFaceProfile ? 'badge-green' : 'badge-grey'">
+                <span class="badge" :class="student.hasFaceProfile ? 'badge-success' : 'badge-neutral'">
                   {{ student.hasFaceProfile ? 'Enrolled' : 'Not enrolled' }}
                 </span>
               </td>
             </tr>
           </tbody>
         </table>
-      </section>
+      </div>
+    </div>
 
-      <!-- Sessions tab -->
-      <section v-if="activeTab === 'sessions'" class="card">
-        <div class="card-header">
-          <h2>Attendance Sessions</h2>
-          <button class="start-session-button" @click="showModal = true">
-            + Start New Session
-          </button>
+    <div v-if="activeTab === 'sessions'" class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Attendance Sessions</h2>
         </div>
+        <button class="btn btn-primary btn-sm" @click="showModal = true">
+          <Plus :size="14" />
+          New Session
+        </button>
+      </div>
 
-        <div v-if="sessionsLoading" class="table-skeleton">
-          <div v-for="n in 3" :key="n" class="skeleton-row"></div>
-        </div>
+      <div v-if="sessionsLoading" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
+        <div v-for="n in 3" :key="n" class="skeleton" style="height: 44px;" />
+      </div>
 
-        <div v-else-if="sessionsError" class="error-message" role="alert">
+      <div v-else-if="sessionsError" class="card-body">
+        <div class="alert alert-error">
           Could not load sessions.
-          <button class="retry-link" @click="fetchSessions">Try again</button>
+          <button class="btn btn-sm btn-danger-soft" style="margin-left: auto;" @click="fetchSessions">Retry</button>
         </div>
+      </div>
 
-        <div v-else-if="sessions.length === 0" class="empty-state">
-          No sessions yet — start one to begin taking attendance.
-        </div>
+      <div v-else-if="sessions.length === 0" class="empty-state">
+        <CalendarDays :size="32" class="empty-state-icon" />
+        <p class="empty-state-title">No sessions yet</p>
+        <p class="empty-state-body">Start a new session to begin taking attendance.</p>
+        <button class="btn btn-primary" @click="showModal = true">
+          <Plus :size="15" />
+          Start First Session
+        </button>
+      </div>
 
-        <table v-else class="data-table">
+      <div v-else class="table-wrap">
+        <table class="data-table clickable" @click.stop>
           <thead>
             <tr>
               <th>Date</th>
@@ -110,48 +115,53 @@
             <tr
               v-for="session in sessions"
               :key="session.id"
-              class="clickable-row"
+              style="cursor: pointer;"
               @click="navigateToSession(session)"
             >
-              <td>{{ formatDate(session.classDate) }}</td>
-              <td>{{ session.presentCount }} / {{ session.totalEnrolled }}</td>
+              <td style="font-weight: 500;">{{ formatDate(session.classDate) }}</td>
               <td>
-                <span class="badge" :class="session.status === 'OPEN' ? 'badge-green' : 'badge-grey'">
+                <span style="font-size: var(--text-sm);">
+                  <strong>{{ session.presentCount }}</strong>
+                  <span style="color: var(--text-secondary);"> / {{ session.totalEnrolled }} present</span>
+                </span>
+              </td>
+              <td>
+                <span class="badge" :class="session.status === 'OPEN' ? 'badge-success' : 'badge-neutral'">
                   {{ session.status === 'OPEN' ? 'Open' : 'Closed' }}
                 </span>
               </td>
             </tr>
           </tbody>
         </table>
-      </section>
-    </main>
+      </div>
+    </div>
+  </div>
 
-    <!-- Start New Session modal -->
-    <div v-if="showModal" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <h2 id="modal-title" class="modal-title">Start New Session</h2>
-
-        <label class="field-label" for="classDate">Class date</label>
-        <input
-          id="classDate"
-          v-model="modalDate"
-          type="date"
-          class="date-input"
-          :max="maxDate"
-        />
-
-        <div v-if="modalError" class="modal-error" role="alert">{{ modalError }}</div>
-
-        <div class="modal-actions">
-          <button class="modal-cancel" @click="closeModal">Cancel</button>
-          <button
-            class="modal-submit"
-            :disabled="modalSubmitting || !modalDate"
-            @click="submitSession"
-          >
-            {{ modalSubmitting ? 'Starting…' : 'Start Session' }}
-          </button>
+  <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="session-modal-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="session-modal-title">Start New Session</h2>
+        <button class="btn btn-icon btn-ghost" @click="closeModal" aria-label="Close"><X :size="18" /></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label class="form-label" for="classDate">Class date</label>
+          <input
+            id="classDate"
+            v-model="modalDate"
+            class="form-input"
+            type="date"
+            :max="maxDate"
+          />
         </div>
+        <div v-if="modalError" class="alert alert-error" style="margin-top: 0.875rem;">{{ modalError }}</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="closeModal">Cancel</button>
+        <button class="btn btn-primary" :disabled="modalSubmitting || !modalDate" @click="submitSession">
+          <span v-if="modalSubmitting" class="spinner" aria-hidden="true"></span>
+          <span>{{ modalSubmitting ? 'Starting…' : 'Start Session' }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -160,64 +170,51 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '../../stores/auth.js'
 import api from '../../services/api.js'
+import { ChevronLeft, Users, CalendarDays, Plus, X } from 'lucide-vue-next'
 
-const route = useRoute()
+const route  = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
 
-const courseId = route.params.courseId
-
-// Prefer query params passed by the dashboard (avoids an extra request on normal navigation).
-// Fall back to fetching the course list if the user navigated directly via a bookmarked URL.
+const courseId  = route.params.courseId
 const courseName = ref(route.query.name || '')
 const courseCode = ref(route.query.code || '')
+const activeTab  = ref('students')
 
-const activeTab = ref('students')
-
-const students = ref([])
+const students        = ref([])
 const studentsLoading = ref(true)
-const studentsError = ref(false)
+const studentsError   = ref(false)
 
-const sessions = ref([])
+const sessions        = ref([])
 const sessionsLoading = ref(true)
-const sessionsError = ref(false)
+const sessionsError   = ref(false)
 
-// Start New Session modal
-const showModal = ref(false)
-const modalDate = ref(todayIso())
+const showModal      = ref(false)
+const modalDate      = ref(todayIso())
 const modalSubmitting = ref(false)
-const modalError = ref('')
+const modalError     = ref('')
 
-// Prevent scheduling sessions in the future beyond today — sensible default
 const maxDate = computed(() => todayIso())
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
+function todayIso() { return new Date().toISOString().slice(0, 10) }
 
 function closeModal() {
-  showModal.value = false
-  modalDate.value = todayIso()
+  showModal.value  = false
+  modalDate.value  = todayIso()
   modalError.value = ''
 }
 
 async function submitSession() {
   modalSubmitting.value = true
-  modalError.value = ''
+  modalError.value      = ''
   try {
-    const { data } = await api.post(`/lecturer/courses/${courseId}/sessions`, {
-      classDate: modalDate.value,
-    })
+    const { data } = await api.post(`/lecturer/courses/${courseId}/sessions`, { classDate: modalDate.value })
     closeModal()
     router.push({ name: 'active-session', params: { sessionId: data.id } })
   } catch (err) {
-    if (err.response?.status === 409) {
-      modalError.value = 'A session already exists for this date. Choose a different date.'
-    } else {
-      modalError.value = 'Failed to start session. Please try again.'
-    }
+    modalError.value = err.response?.status === 409
+      ? 'A session already exists for this date. Choose a different date.'
+      : 'Failed to start session. Please try again.'
   } finally {
     modalSubmitting.value = false
   }
@@ -225,28 +222,22 @@ async function submitSession() {
 
 async function fetchStudents() {
   studentsLoading.value = true
-  studentsError.value = false
+  studentsError.value   = false
   try {
     const { data } = await api.get(`/lecturer/courses/${courseId}/students`)
     students.value = data
-  } catch {
-    studentsError.value = true
-  } finally {
-    studentsLoading.value = false
-  }
+  } catch { studentsError.value = true }
+  finally  { studentsLoading.value = false }
 }
 
 async function fetchSessions() {
   sessionsLoading.value = true
-  sessionsError.value = false
+  sessionsError.value   = false
   try {
     const { data } = await api.get(`/lecturer/courses/${courseId}/sessions`)
     sessions.value = data
-  } catch {
-    sessionsError.value = true
-  } finally {
-    sessionsLoading.value = false
-  }
+  } catch { sessionsError.value = true }
+  finally  { sessionsLoading.value = false }
 }
 
 function navigateToSession(session) {
@@ -255,13 +246,7 @@ function navigateToSession(session) {
 }
 
 function formatDate(dateStr) {
-  const date = new Date(dateStr + 'T00:00:00')
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-function logout() {
-  authStore.clearAuth()
-  router.push({ name: 'login' })
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 async function fetchCourseInfo() {
@@ -269,10 +254,7 @@ async function fetchCourseInfo() {
   try {
     const { data } = await api.get('/lecturer/courses')
     const match = data.find(c => String(c.id) === String(courseId))
-    if (match) {
-      courseName.value = match.name
-      courseCode.value = match.courseCode
-    }
+    if (match) { courseName.value = match.name; courseCode.value = match.courseCode }
   } catch {
     if (!courseName.value) courseName.value = 'Course'
   }
@@ -286,343 +268,22 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  background: #f5f7fa;
-}
-
-.page-header {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: #fff;
-  padding: 1.5rem 2rem;
-}
-
-.header-content {
-  max-width: 960px;
-  margin: 0 auto;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.header-top {
-  margin-bottom: 0.4rem;
-}
-
-.back-link {
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
-  font-size: 0.85rem;
-}
-
-.back-link:hover { color: #fff; }
-
-.header-content h1 {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0 0 0.3rem;
-}
-
-.subtitle { margin: 0; }
-
-.header-code-badge {
-  display: inline-block;
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-}
-
-.logout-button {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #fff;
-  padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-  white-space: nowrap;
-  margin-top: 0.25rem;
-}
-
-.logout-button:hover { background: rgba(255, 255, 255, 0.25); }
-
-.page-main {
-  max-width: 960px;
-  margin: 2rem auto;
-  padding: 0 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-/* Tabs */
-.tabs {
-  display: flex;
-  gap: 0;
-  border-bottom: 2px solid #e5e7eb;
-  margin-bottom: 1.5rem;
-}
-
-.tab-button {
-  padding: 0.65rem 1.25rem;
-  background: none;
-  border: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: #6b7280;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.tab-button:hover { color: #374151; }
-
-.tab-button.active {
-  color: #4f46e5;
-  border-bottom-color: #4f46e5;
-}
-
-/* Card */
-.card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
-  padding: 1.75rem;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
-}
-
-.card-header h2 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0;
-}
-
-.count-badge {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: #6b7280;
-  background: #f3f4f6;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-}
-
-.start-session-button {
-  padding: 0.45rem 1rem;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.start-session-button:hover { background: #4338ca; }
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
+.tab-count {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
-}
-
-.modal {
-  background: #fff;
-  border-radius: 10px;
-  padding: 1.75rem;
-  width: 100%;
-  max-width: 380px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
-}
-
-.modal-title {
-  font-size: 1.05rem;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 0.3125rem;
+  background: var(--border);
+  color: var(--text-secondary);
+  border-radius: var(--radius-full);
+  font-size: 0.6875rem;
   font-weight: 600;
-  color: #111827;
-  margin: 0 0 1.25rem;
+  margin-left: 0.375rem;
 }
-
-.field-label {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.4rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.date-input {
-  width: 100%;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  color: #111827;
-  box-sizing: border-box;
-}
-
-.date-input:focus {
-  outline: none;
-  border-color: #4f46e5;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
-}
-
-.modal-error {
-  margin-top: 0.75rem;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.82rem;
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-
-.modal-cancel {
-  padding: 0.5rem 1rem;
-  background: none;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  color: #374151;
-  cursor: pointer;
-}
-.modal-cancel:hover { background: #f9fafb; }
-
-.modal-submit {
-  padding: 0.5rem 1.1rem;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.modal-submit:hover:not(:disabled) { background: #4338ca; }
-.modal-submit:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* Table */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.data-table th {
-  text-align: left;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #6b7280;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0 0.75rem 0.75rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.data-table td {
-  padding: 0.9rem 0.75rem;
-  border-bottom: 1px solid #f3f4f6;
-  color: #111827;
-}
-
-.data-table tr:last-child td { border-bottom: none; }
-
-.clickable-row { cursor: pointer; }
-.clickable-row:hover td { background: #f9fafb; }
-
-.mono-cell {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-  color: #374151;
-}
-
-.muted-cell { color: #6b7280; font-size: 0.875rem; }
-
-/* Badges */
-.badge {
-  display: inline-block;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.badge-green { background: #dcfce7; color: #15803d; }
-.badge-grey { background: #f3f4f6; color: #6b7280; }
-
-/* Error */
-.error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.retry-link {
-  background: none;
-  border: 1px solid #b91c1c;
-  color: #b91c1c;
-  padding: 0.2rem 0.6rem;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.retry-link:hover { background: #fecaca; }
-
-/* Skeleton */
-.table-skeleton { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.5rem; }
-
-.skeleton-row {
-  height: 44px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* Empty */
-.empty-state {
-  text-align: center;
-  color: #9ca3af;
-  font-size: 0.9rem;
-  padding: 2.5rem;
+.tab.active .tab-count {
+  background: var(--primary-surface);
+  color: var(--primary);
 }
 </style>

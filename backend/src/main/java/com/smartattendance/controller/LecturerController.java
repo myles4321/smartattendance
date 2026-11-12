@@ -8,6 +8,7 @@ import com.smartattendance.dto.SessionReportDto;
 import com.smartattendance.dto.SessionSummary;
 import com.smartattendance.dto.StudentSummary;
 import com.smartattendance.export.ReportExporter;
+import com.smartattendance.model.enums.SessionStatus;
 import com.smartattendance.export.ReportExporterFactory;
 import com.smartattendance.model.AttendanceSession;
 import com.smartattendance.model.Student;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,7 +65,8 @@ public class LecturerController {
                 .map(a -> new CourseSummary(
                         a.getCourse().getId(),
                         a.getCourse().getName(),
-                        a.getCourse().getCourseCode()))
+                        a.getCourse().getCourseCode(),
+                        null))
                 .toList();
     }
 
@@ -116,13 +119,20 @@ public class LecturerController {
                                 row -> (Long) row[0],
                                 row -> (Long) row[1]));
 
+        LocalDateTime now = LocalDateTime.now();
         return sessions.stream()
-                .map(s -> new SessionSummary(
-                        s.getId(),
-                        s.getClassDate(),
-                        s.getStatus().name(),
-                        presentCountBySession.getOrDefault(s.getId(), 0L).intValue(),
-                        (int) totalEnrolled))
+                .map(s -> {
+                    // A session whose QR has expired but was never explicitly closed
+                    // is effectively closed — treat it that way in the list view.
+                    boolean effectivelyClosed = s.getStatus() == SessionStatus.CLOSED
+                            || s.getExpiresAt().isBefore(now);
+                    return new SessionSummary(
+                            s.getId(),
+                            s.getClassDate(),
+                            effectivelyClosed ? SessionStatus.CLOSED.name() : SessionStatus.OPEN.name(),
+                            presentCountBySession.getOrDefault(s.getId(), 0L).intValue(),
+                            (int) totalEnrolled);
+                })
                 .toList();
     }
 
@@ -181,11 +191,6 @@ public class LecturerController {
         return reportService.override(sessionId, lecturer.getId(), request);
     }
 
-    /**
-     * Downloads an attendance report in the requested format.
-     * Factory pattern: the controller doesn't know which exporter it gets —
-     * adding a new format only requires a new exporter class and a case in the factory.
-     */
     @GetMapping("/sessions/{sessionId}/export")
     public ResponseEntity<byte[]> exportSessionReport(
             @PathVariable Long sessionId,
@@ -210,9 +215,6 @@ public class LecturerController {
                 .body(data);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
-    // Throws 403 if the lecturer is not assigned to the given course
     private void verifyLecturerOwnsCourse(Long lecturerId, Long courseId) {
         if (assignmentRepository.findByLecturerIdAndCourseId(lecturerId, courseId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,

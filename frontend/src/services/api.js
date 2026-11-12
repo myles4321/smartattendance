@@ -1,8 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth.js'
 
-// All API calls go through this instance.
-// Vite's proxy forwards /api/* to http://localhost:8080 during development.
 const api = axios.create({
   baseURL: '/api',
   headers: {
@@ -10,7 +8,6 @@ const api = axios.create({
   },
 })
 
-// Request interceptor — attach JWT token to every request if one exists
 api.interceptors.request.use((config) => {
   const authStore = useAuthStore()
   if (authStore.token) {
@@ -19,7 +16,6 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// Response interceptor — clear auth and redirect on 401 (token expired/invalid)
 api.interceptors.response.use(
   (response) => response,
   (error) => {

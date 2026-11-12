@@ -75,7 +75,7 @@ class FaceRecognitionTest {
 
     @Test
     void identifyFromDecoded_noFaceDetected_returnsNoFace() {
-        when(detector.detectAndCrop(any())).thenReturn(null);
+        when(detector.detect(any())).thenReturn(null);
 
         MatchResult result = service.identifyFromDecoded(new Mat(), 1L);
 
@@ -86,8 +86,8 @@ class FaceRecognitionTest {
 
     @Test
     void identifyFromDecoded_noMatchingProfile_returnsNoMatch() {
-        when(detector.detectAndCrop(any())).thenReturn(new Mat());
-        when(extractor.extractEmbedding(any())).thenReturn(new float[]{1.0f, 0.0f, 0.0f});
+        when(detector.detect(any())).thenReturn(new FaceDetector.DetectionResult(new Mat(), new Mat()));
+        when(extractor.extractEmbedding(any(), any())).thenReturn(new float[]{1.0f, 0.0f, 0.0f});
         when(faceProfileRepository.findByCourseIdWithEmbedding(eq(1L))).thenReturn(List.of());
 
         MatchResult result = service.identifyFromDecoded(new Mat(), 1L);
@@ -99,8 +99,8 @@ class FaceRecognitionTest {
     @Test
     void identifyFromDecoded_matchingProfile_returnsMatchedResult() throws Exception {
         // Probe embedding: [1, 0, 0]
-        when(detector.detectAndCrop(any())).thenReturn(new Mat());
-        when(extractor.extractEmbedding(any())).thenReturn(new float[]{1.0f, 0.0f, 0.0f});
+        when(detector.detect(any())).thenReturn(new FaceDetector.DetectionResult(new Mat(), new Mat()));
+        when(extractor.extractEmbedding(any(), any())).thenReturn(new float[]{1.0f, 0.0f, 0.0f});
 
         // Candidate with identical embedding stored as JSON
         Student student = new Student();

@@ -1,143 +1,151 @@
 <template>
-  <div class="page">
-    <header class="page-header">
-      <div class="header-content">
-        <div>
-          <div class="header-top">
-            <router-link
-              v-if="session"
-              :to="{ name: 'course-detail', params: { courseId: session.courseId }, query: { name: session.courseName, code: session.courseCode } }"
-              class="back-link"
-            >← Back to Course</router-link>
-            <router-link v-else :to="{ name: 'lecturer-dashboard' }" class="back-link">← My Courses</router-link>
-          </div>
-          <h1>Active Session</h1>
-          <p class="subtitle">
-            <span v-if="session" class="header-code-badge">{{ session.courseCode }}</span>
-            <span v-if="session" class="header-date"> — {{ formatDate(session.classDate) }}</span>
-          </p>
+  <div class="page-content">
+    <!-- Breadcrumb -->
+    <router-link
+      v-if="session"
+      :to="{ name: 'course-detail', params: { courseId: session.courseId }, query: { name: session.courseName, code: session.courseCode } }"
+      class="page-back"
+    >
+      <ChevronLeft :size="16" />
+      {{ session.courseName || 'Course' }}
+    </router-link>
+    <router-link v-else :to="{ name: 'lecturer-dashboard' }" class="page-back">
+      <ChevronLeft :size="16" />
+      My Courses
+    </router-link>
+
+    <div class="page-hdr" style="margin-bottom: 1.25rem;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+          <h1 class="page-title">Active Session</h1>
+          <span v-if="session" class="badge badge-success">Live</span>
         </div>
-        <button class="logout-button" @click="logout">Sign out</button>
+        <p v-if="session" class="page-subtitle">
+          {{ session.courseCode }} — {{ formatDate(session.classDate) }}
+        </p>
       </div>
-    </header>
+    </div>
 
-    <main class="page-main">
-      <!-- Loading -->
-      <div v-if="loading" class="center-message">Loading session…</div>
+    <div v-if="loading" style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <div class="skeleton" style="height: 400px; border-radius: var(--radius-lg);" />
+    </div>
 
-      <!-- Error -->
-      <div v-else-if="loadError" class="error-message" role="alert">
-        Could not load session.
-        <button class="retry-link" @click="loadSession">Try again</button>
+    <div v-else-if="loadError" class="alert alert-error">
+      Could not load session.
+      <button class="btn btn-sm btn-danger-soft" style="margin-left: auto;" @click="loadSession">Retry</button>
+    </div>
+
+    <div v-else-if="sessionEnded" class="card card-padded" style="text-align: center; padding: 3rem;">
+      <div class="ended-icon">
+        <CheckCircle2 :size="28" color="var(--success)" />
       </div>
+      <h2 style="font-size: var(--text-xl); font-weight: 700; color: var(--text); margin: 0 0 0.375rem; letter-spacing: -0.01em;">Session Ended</h2>
+      <p style="font-size: var(--text-sm); color: var(--text-secondary); margin: 0 0 1.5rem;">
+        {{ presentCount }} student{{ presentCount !== 1 ? 's' : '' }} checked in
+      </p>
+      <router-link :to="{ name: 'session-detail', params: { sessionId } }" class="btn btn-primary">
+        View Full Report
+        <ArrowRight :size="15" />
+      </router-link>
+    </div>
 
-      <!-- Session ended -->
-      <div v-else-if="sessionEnded" class="ended-card">
-        <div class="ended-icon">✓</div>
-        <h2>Session Ended</h2>
-        <p class="ended-sub">{{ presentCount }} student{{ presentCount !== 1 ? 's' : '' }} checked in</p>
-        <router-link
-          :to="{ name: 'session-detail', params: { sessionId: sessionId } }"
-          class="view-report-link"
-        >View full report →</router-link>
-      </div>
+    <div v-else-if="session" class="grid-session">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">QR Code</h2>
+          <span
+            class="badge"
+            :class="secondsLeft <= 0 ? 'badge-error' : secondsLeft <= 60 ? 'badge-warning' : 'badge-primary'"
+          >
+            <Timer :size="10" />
+            <span v-if="secondsLeft > 0">{{ countdownDisplay }}</span>
+            <span v-else>Expired</span>
+          </span>
+        </div>
 
-      <!-- Active session layout -->
-      <div v-else-if="session" class="session-layout">
-        <!-- QR code card -->
-        <section class="card qr-card">
-          <div class="card-header">
-            <h2>QR Code</h2>
-            <span class="countdown" :class="{ 'countdown-urgent': secondsLeft <= 60 && secondsLeft > 0 }">
-              <span v-if="secondsLeft > 0">Expires in {{ countdownDisplay }}</span>
-              <span v-else class="expired-label">Expired</span>
-            </span>
-          </div>
-
+        <div class="card-body">
           <div class="qr-area">
             <img v-if="qrObjectUrl" :src="qrObjectUrl" alt="Session QR Code" class="qr-image" />
-            <div v-else-if="qrLoading" class="qr-placeholder">Loading QR…</div>
-            <div v-else class="qr-placeholder qr-error">Failed to load QR</div>
+            <div v-else-if="qrLoading" class="qr-placeholder skeleton" />
+            <div v-else class="qr-placeholder qr-error">
+              <AlertCircle :size="24" />
+              <span>Failed to load QR</span>
+            </div>
           </div>
 
-          <p class="qr-hint">Students scan this code to check in. It expires 15 minutes after creation.</p>
+          <p class="qr-hint">Students scan this QR code to access the check-in page. It expires 15 minutes after creation.</p>
 
           <button
-            class="close-session-button"
+            class="btn btn-danger-soft btn-full"
+            style="margin-top: 0.25rem;"
             :disabled="closing"
             @click="closeSession"
           >
+            <span v-if="closing" class="spinner spinner-muted" aria-hidden="true"></span>
+            <XCircle v-else :size="15" />
             {{ closing ? 'Closing…' : 'Close Session' }}
           </button>
-          <div v-if="closeError" class="inline-error">{{ closeError }}</div>
-        </section>
 
-        <!-- Live attendees card -->
-        <section class="card attendees-card">
-          <div class="card-header">
-            <h2>Checked In</h2>
-            <span class="count-badge">{{ presentCount }} present</span>
-          </div>
+          <div v-if="closeError" class="alert alert-error" style="margin-top: 0.75rem;">{{ closeError }}</div>
+        </div>
+      </section>
 
-          <div v-if="reportLoading && presentCount === 0" class="empty-state">
-            Waiting for check-ins…
-          </div>
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Checked In</h2>
+          <span class="badge badge-neutral">{{ presentCount }} present</span>
+        </div>
 
-          <div v-else-if="present.length === 0" class="empty-state">
-            No check-ins yet — share the QR code with your students.
-          </div>
+        <div v-if="present.length === 0" class="empty-state" style="padding: 2rem 1.5rem;">
+          <Users :size="28" class="empty-state-icon" />
+          <p class="empty-state-title">Waiting for check-ins</p>
+          <p class="empty-state-body" style="margin-bottom: 0;">Share the QR code with your students.</p>
+        </div>
 
-          <ul v-else class="attendee-list">
-            <li v-for="record in present" :key="record.studentId" class="attendee-row">
+        <ul v-else class="attendee-list">
+          <li v-for="record in present" :key="record.studentId" class="attendee-row">
+            <div class="attendee-avatar">{{ record.name.charAt(0) }}</div>
+            <div class="attendee-info">
               <span class="attendee-name">{{ record.name }}</span>
-              <span class="attendee-meta">
-                <span class="badge" :class="record.method === 'FACE_SCAN' ? 'badge-green' : 'badge-blue'">
-                  {{ record.method === 'FACE_SCAN' ? 'Face scan' : 'Manual' }}
-                </span>
-                <span class="attendee-time">{{ formatTime(record.checkInTime) }}</span>
-              </span>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </main>
+              <span class="attendee-time">{{ formatTime(record.checkInTime) }}</span>
+            </div>
+            <span class="badge" :class="record.method === 'FACE_SCAN' ? 'badge-success' : 'badge-info'">
+              {{ record.method === 'FACE_SCAN' ? 'Face' : 'Manual' }}
+            </span>
+          </li>
+        </ul>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '../../stores/auth.js'
 import api from '../../services/api.js'
+import { ChevronLeft, CheckCircle2, ArrowRight, Timer, AlertCircle, XCircle, Users } from 'lucide-vue-next'
 
-const route = useRoute()
+const route  = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
 
 const sessionId = route.params.sessionId
 
-// Session state
-const session = ref(null)
-const loading = ref(true)
+const session   = ref(null)
+const loading   = ref(true)
 const loadError = ref(false)
 
-// QR code
 const qrObjectUrl = ref(null)
-const qrLoading = ref(true)
+const qrLoading   = ref(true)
 
-// Live report polling
-const present = ref([])
-const reportLoading = ref(false)
+const present      = ref([])
 const sessionEnded = ref(false)
 
-// Close session
-const closing = ref(false)
+const closing    = ref(false)
 const closeError = ref('')
 
-// Countdown
 const secondsLeft = ref(0)
 let countdownTimer = null
-let pollTimer = null
+let pollTimer      = null
 
 const presentCount = computed(() => present.value.length)
 
@@ -148,25 +156,18 @@ const countdownDisplay = computed(() => {
 })
 
 async function loadSession() {
-  loading.value = true
+  loading.value   = true
   loadError.value = false
   try {
     const { data } = await api.get(`/lecturer/sessions/${sessionId}`)
     session.value = data
-
     if (data.status === 'CLOSED') {
       sessionEnded.value = true
       await fetchReport()
       return
     }
-
-    // Compute countdown from expiresAt
     startCountdown(data.expiresAt)
-
-    // Load QR image as blob (Authorization header required)
     loadQrCode()
-
-    // Start live polling
     await fetchReport()
     startPolling()
   } catch {
@@ -183,7 +184,6 @@ function startCountdown(expiresAt) {
     secondsLeft.value = remaining
     if (remaining === 0) {
       stopTimers()
-      // Mark expired — show ended state after one final report fetch
       fetchReport().then(() => { sessionEnded.value = true })
     }
   }
@@ -194,48 +194,30 @@ function startCountdown(expiresAt) {
 async function loadQrCode() {
   qrLoading.value = true
   try {
-    const response = await api.get(`/lecturer/sessions/${sessionId}/qr`, {
-      responseType: 'blob',
-    })
-    // Revoke previous URL if any
+    const response = await api.get(`/lecturer/sessions/${sessionId}/qr`, { responseType: 'blob' })
     if (qrObjectUrl.value) URL.revokeObjectURL(qrObjectUrl.value)
     qrObjectUrl.value = URL.createObjectURL(response.data)
-  } catch {
-    // qrObjectUrl stays null — template shows error message
-  } finally {
-    qrLoading.value = false
-  }
+  } catch { /* qrObjectUrl stays null */ }
+  finally { qrLoading.value = false }
 }
 
 async function fetchReport() {
-  reportLoading.value = true
   try {
     const { data } = await api.get(`/lecturer/sessions/${sessionId}/report`)
     present.value = data.present
-
-    // Stop polling if session was closed server-side
-    if (data.session.status === 'CLOSED') {
-      stopTimers()
-      sessionEnded.value = true
-    }
-  } catch {
-    // Silently ignore polling errors — stale data is acceptable
-  } finally {
-    reportLoading.value = false
-  }
+    if (data.session.status === 'CLOSED') { stopTimers(); sessionEnded.value = true }
+  } catch { /* silently ignore polling errors */ }
 }
 
-function startPolling() {
-  pollTimer = setInterval(fetchReport, 5000)
-}
+function startPolling() { pollTimer = setInterval(fetchReport, 5000) }
 
 function stopTimers() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (pollTimer)      { clearInterval(pollTimer);      pollTimer      = null }
 }
 
 async function closeSession() {
-  closing.value = true
+  closing.value    = true
   closeError.value = ''
   try {
     await api.post(`/lecturer/sessions/${sessionId}/close`)
@@ -250,21 +232,14 @@ async function closeSession() {
 }
 
 function formatDate(dateStr) {
-  const date = new Date(dateStr + 'T00:00:00')
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function formatTime(dateTimeStr) {
   return new Date(dateTimeStr).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 }
 
-function logout() {
-  authStore.clearAuth()
-  router.push({ name: 'login' })
-}
-
 onMounted(loadSession)
-
 onUnmounted(() => {
   stopTimers()
   if (qrObjectUrl.value) URL.revokeObjectURL(qrObjectUrl.value)
@@ -272,133 +247,18 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  background: #f5f7fa;
-}
-
-.page-header {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: #fff;
-  padding: 1.5rem 2rem;
-}
-
-.header-content {
-  max-width: 960px;
-  margin: 0 auto;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.header-top { margin-bottom: 0.4rem; }
-
-.back-link {
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
-  font-size: 0.85rem;
-}
-.back-link:hover { color: #fff; }
-
-.header-content h1 {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0 0 0.3rem;
-}
-
-.subtitle { margin: 0; font-size: 0.9rem; }
-
-.header-code-badge {
-  display: inline-block;
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-}
-
-.header-date { color: rgba(255, 255, 255, 0.85); }
-
-.logout-button {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #fff;
-  padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-  white-space: nowrap;
-  margin-top: 0.25rem;
-}
-.logout-button:hover { background: rgba(255, 255, 255, 0.25); }
-
-.page-main {
-  max-width: 960px;
-  margin: 2rem auto;
-  padding: 0 2rem;
-}
-
-.center-message {
-  text-align: center;
-  color: #6b7280;
-  padding: 4rem;
-}
-
-/* Session layout — two columns on wide screens */
-.session-layout {
-  display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: 1.5rem;
-  align-items: start;
-}
-
-@media (max-width: 680px) {
-  .session-layout { grid-template-columns: 1fr; }
-}
-
-/* Cards */
-.card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
-  padding: 1.75rem;
-}
-
-.card-header {
+.ended-icon {
+  width: 56px;
+  height: 56px;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: 50%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
+  justify-content: center;
+  margin: 0 auto 1rem;
 }
 
-.card-header h2 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0;
-}
-
-/* Countdown */
-.countdown {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #4f46e5;
-  background: #ede9fe;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-}
-
-.countdown-urgent {
-  color: #b91c1c;
-  background: #fee2e2;
-}
-
-.expired-label { color: #b91c1c; }
-
-/* QR */
 .qr-area {
   display: flex;
   justify-content: center;
@@ -406,183 +266,69 @@ onUnmounted(() => {
 }
 
 .qr-image {
-  width: 260px;
-  height: 260px;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  width: 240px;
+  height: 240px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .qr-placeholder {
-  width: 260px;
-  height: 260px;
-  background: #f3f4f6;
-  border-radius: 6px;
+  width: 240px;
+  height: 240px;
+  border-radius: var(--radius);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #9ca3af;
-  font-size: 0.875rem;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  background: var(--bg);
+  font-size: var(--text-sm);
 }
 
-.qr-error { color: #b91c1c; }
+.qr-error { background: var(--error-bg); color: var(--error-text); }
 
 .qr-hint {
-  font-size: 0.8rem;
-  color: #6b7280;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
   text-align: center;
-  margin-bottom: 1.25rem;
-  line-height: 1.5;
+  line-height: 1.6;
+  margin-bottom: 1rem;
 }
 
-.close-session-button {
-  width: 100%;
-  padding: 0.6rem;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.close-session-button:hover:not(:disabled) { background: #fee2e2; }
-.close-session-button:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.inline-error {
-  margin-top: 0.5rem;
-  font-size: 0.8rem;
-  color: #b91c1c;
-  text-align: center;
-}
-
-/* Attendees */
-.count-badge {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: #6b7280;
-  background: #f3f4f6;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-}
-
+/* Attendee list */
 .attendee-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
 }
 
 .attendee-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #f3f4f6;
+  gap: 0.75rem;
+  padding: 0.6875rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
 }
 .attendee-row:last-child { border-bottom: none; }
+.attendee-row:hover { background: #f8fafc; }
 
-.attendee-name {
-  font-size: 0.9rem;
-  color: #111827;
-  font-weight: 500;
-}
-
-.attendee-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.attendee-time {
-  font-size: 0.8rem;
-  color: #9ca3af;
-}
-
-/* Badges */
-.badge {
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-.badge-green { background: #dcfce7; color: #15803d; }
-.badge-blue  { background: #dbeafe; color: #1d4ed8; }
-
-/* Ended state */
-.ended-card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
-  padding: 3rem;
-  text-align: center;
-}
-
-.ended-icon {
-  width: 56px;
-  height: 56px;
-  background: #dcfce7;
-  color: #15803d;
+.attendee-avatar {
+  width: 28px;
+  height: 28px;
+  background: var(--primary-surface);
+  color: var(--primary);
   border-radius: 50%;
-  font-size: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
-.ended-card h2 {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0 0 0.4rem;
-}
-
-.ended-sub {
-  color: #6b7280;
-  font-size: 0.9rem;
-  margin: 0 0 1.5rem;
-}
-
-.view-report-link {
-  color: #4f46e5;
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-.view-report-link:hover { text-decoration: underline; }
-
-/* Error / empty */
-.error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.retry-link {
-  background: none;
-  border: 1px solid #b91c1c;
-  color: #b91c1c;
-  padding: 0.2rem 0.6rem;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.retry-link:hover { background: #fecaca; }
-
-.empty-state {
-  text-align: center;
-  color: #9ca3af;
-  font-size: 0.9rem;
-  padding: 2rem;
-}
+.attendee-info { flex: 1; min-width: 0; }
+.attendee-name { font-size: var(--text-sm); font-weight: 500; color: var(--text); display: block; }
+.attendee-time { font-size: var(--text-xs); color: var(--text-muted); }
 </style>

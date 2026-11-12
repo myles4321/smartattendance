@@ -1,49 +1,58 @@
 <template>
-  <div class="page">
-    <!-- Header -->
-    <header class="page-header">
-      <div class="header-content">
-        <div class="brand">SmartAttendance</div>
-        <div class="header-subtitle">Student Check-in</div>
+  <div class="checkin-page">
+    <header class="checkin-topbar">
+      <div class="checkin-brand">
+        <div class="checkin-logo">
+          <GraduationCap :size="16" color="#fff" />
+        </div>
+        <span>SmartAttendance</span>
       </div>
+      <span class="checkin-sub">Student Check-in</span>
     </header>
 
-    <main class="page-main">
+    <main class="checkin-main">
 
-      <!-- VERIFYING: loading spinner while we validate the QR token -->
-      <div v-if="state === 'verifying'" class="status-card">
-        <div class="spinner" aria-label="Verifying session…"></div>
-        <p class="status-message">Verifying session…</p>
+      <div v-if="state === 'verifying'" class="checkin-card center-card">
+        <div class="spin-lg"></div>
+        <p class="state-msg">Verifying session…</p>
       </div>
 
-      <!-- INVALID: session not found or expired -->
-      <div v-else-if="state === 'invalid'" class="status-card status-card--error">
-        <div class="status-icon status-icon--error">✕</div>
-        <h2 class="status-title">{{ invalidTitle }}</h2>
-        <p class="status-body">{{ invalidBody }}</p>
+      <div v-else-if="state === 'invalid'" class="checkin-card center-card">
+        <template v-if="invalidReason === 'NETWORK_RESTRICTED'">
+          <div class="state-icon warning-icon">
+            <WifiOff :size="28" />
+          </div>
+          <h2 class="state-title">Not on school Wi-Fi</h2>
+          <p class="state-body">Check-in requires a connection to the university network. Connect to the school Wi-Fi and scan the QR code again.</p>
+        </template>
+        <template v-else>
+          <div class="state-icon error-icon">
+            <XCircle :size="28" />
+          </div>
+          <h2 class="state-title">{{ invalidTitle }}</h2>
+          <p class="state-body">{{ invalidBody }}</p>
+        </template>
       </div>
 
-      <!-- READY: session verified, prompt student to start camera -->
       <div v-else-if="state === 'ready'" class="checkin-card">
-        <div class="course-badge">{{ courseName }}</div>
-        <h2 class="checkin-title">Ready to check in?</h2>
-        <p class="checkin-hint">
-          We'll use your camera to verify your identity. Make sure your face is
-          centred and well-lit.
+        <span class="course-pill">{{ courseName }}</span>
+        <h2 class="state-title" style="margin-top: 0.5rem;">Ready to check in?</h2>
+        <p class="state-body">
+          We'll use your camera to verify your identity. Make sure your face is centred and well-lit.
         </p>
-        <button class="primary-button" @click="startCamera">
+        <button class="checkin-btn" @click="startCamera">
+          <Camera :size="18" />
           Start Camera
         </button>
       </div>
 
-      <!-- CAMERA: live viewfinder + capture button -->
       <div v-else-if="state === 'camera'" class="checkin-card">
-        <div class="course-badge">{{ courseName }}</div>
+        <span class="course-pill">{{ courseName }}</span>
 
-        <div v-if="cameraError" class="inline-error" role="alert">
+        <div v-if="cameraError" class="camera-error">
+          <AlertTriangle :size="16" />
           {{ cameraError }}
-          <br />
-          <button class="retry-link" @click="state = 'ready'">← Back</button>
+          <button class="link-btn" @click="state = 'ready'">← Go back</button>
         </div>
 
         <template v-else>
@@ -53,75 +62,69 @@
               <div class="face-guide"></div>
             </div>
           </div>
-          <p class="checkin-hint">Centre your face in the circle and tap the button below.</p>
-          <button class="primary-button" @click="captureAndSubmit">
+          <p class="state-body" style="margin: 0.75rem 0 1rem;">Centre your face in the oval and tap the button.</p>
+          <button class="checkin-btn" @click="captureAndSubmit">
+            <ScanFace :size="18" />
             Capture &amp; Check In
           </button>
         </template>
       </div>
 
-      <!-- SUBMITTING: spinner while waiting for result -->
-      <div v-else-if="state === 'submitting'" class="status-card">
-        <div class="spinner" aria-label="Checking in…"></div>
-        <p class="status-message">Checking in…</p>
+      <div v-else-if="state === 'submitting'" class="checkin-card center-card">
+        <div class="spin-lg"></div>
+        <p class="state-msg">Verifying your identity…</p>
       </div>
 
-      <!-- RESULT: show outcome -->
-      <div v-else-if="state === 'result'" class="status-card">
-        <!-- Success: newly checked in -->
-        <template v-if="checkInResult && checkInResult.success && !checkInResult.alreadyRecorded">
-          <div class="status-icon status-icon--success">✓</div>
-          <h2 class="status-title">Checked in!</h2>
-          <p class="status-body">Welcome, {{ checkInResult.studentName }}.</p>
+      <div v-else-if="state === 'result'" class="checkin-card center-card">
+        <template v-if="checkInResult?.success && !checkInResult?.alreadyRecorded">
+          <div class="state-icon success-icon">
+            <CheckCircle2 :size="28" />
+          </div>
+          <h2 class="state-title">Checked in!</h2>
+          <p class="state-body">Welcome, {{ checkInResult.studentName }}.</p>
         </template>
 
-        <!-- Success: already recorded -->
-        <template v-else-if="checkInResult && checkInResult.success && checkInResult.alreadyRecorded">
-          <div class="status-icon status-icon--info">ℹ</div>
-          <h2 class="status-title">Already checked in</h2>
-          <p class="status-body">
-            {{ checkInResult.studentName }}, you're already recorded for this session.
-          </p>
+        <template v-else-if="checkInResult?.success && checkInResult?.alreadyRecorded">
+          <div class="state-icon info-icon">
+            <Info :size="28" />
+          </div>
+          <h2 class="state-title">Already checked in</h2>
+          <p class="state-body">{{ checkInResult.studentName }}, you're already recorded for this session.</p>
         </template>
 
-        <!-- Failure: no face detected -->
-        <template v-else-if="checkInResult && checkInResult.reason === 'NO_FACE_DETECTED'">
-          <div class="status-icon status-icon--warning">!</div>
-          <h2 class="status-title">No face detected</h2>
-          <p class="status-body">
-            Make sure your face is centred and well-lit, then try again.
-          </p>
-          <button class="primary-button" @click="retryCamera">Try Again</button>
+        <template v-else-if="checkInResult?.reason === 'NO_FACE_DETECTED'">
+          <div class="state-icon warning-icon">
+            <AlertTriangle :size="28" />
+          </div>
+          <h2 class="state-title">No face detected</h2>
+          <p class="state-body">Make sure your face is centred and well-lit, then try again.</p>
+          <button class="checkin-btn" @click="retryCamera">Try Again</button>
         </template>
 
-        <!-- Failure: face not recognised -->
-        <template v-else-if="checkInResult && checkInResult.reason === 'NO_MATCH'">
-          <div class="status-icon status-icon--warning">!</div>
-          <h2 class="status-title">Face not recognised</h2>
-          <p class="status-body">
-            Your face didn't match the enrolled roster. Try again, or ask your
-            lecturer to mark you manually.
-          </p>
-          <button class="primary-button" @click="retryCamera">Try Again</button>
+        <template v-else-if="checkInResult?.reason === 'NO_MATCH'">
+          <div class="state-icon warning-icon">
+            <UserX :size="28" />
+          </div>
+          <h2 class="state-title">Face not recognised</h2>
+          <p class="state-body">Your face didn't match the enrolled roster. Try again or ask your lecturer to mark you manually.</p>
+          <button class="checkin-btn" @click="retryCamera">Try Again</button>
         </template>
 
-        <!-- Failure: session expired between verify and submit -->
-        <template v-else-if="checkInResult && checkInResult.reason === 'EXPIRED'">
-          <div class="status-icon status-icon--error">✕</div>
-          <h2 class="status-title">Session expired</h2>
-          <p class="status-body">
-            This session has ended. Ask your lecturer to mark you manually.
-          </p>
+        <template v-else-if="checkInResult?.reason === 'EXPIRED'">
+          <div class="state-icon error-icon">
+            <XCircle :size="28" />
+          </div>
+          <h2 class="state-title">Session expired</h2>
+          <p class="state-body">This session has ended. Ask your lecturer to mark you manually.</p>
         </template>
 
-        <!-- Fallback: network or unknown error -->
         <template v-else>
-          <div class="status-icon status-icon--error">✕</div>
-          <h2 class="status-title">Something went wrong</h2>
-          <p class="status-body">
-            Could not complete check-in. Please try again or ask your lecturer for help.
-          </p>
-          <button class="primary-button" @click="retryCamera">Try Again</button>
+          <div class="state-icon error-icon">
+            <XCircle :size="28" />
+          </div>
+          <h2 class="state-title">Something went wrong</h2>
+          <p class="state-body">Could not complete check-in. Please try again or ask your lecturer for help.</p>
+          <button class="checkin-btn" @click="retryCamera">Try Again</button>
         </template>
       </div>
 
@@ -132,27 +135,24 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
+import {
+  GraduationCap, Camera, ScanFace, CheckCircle2, XCircle,
+  AlertTriangle, Info, UserX, WifiOff
+} from 'lucide-vue-next'
 
 const route = useRoute()
 const token = route.params.token
 
-// ── State machine ────────────────────────────────────────────────────────────
-// States: verifying → ready | invalid → camera → submitting → result
-const state = ref('verifying')
-
-// Session info (populated after successful verify)
+const state      = ref('verifying')
 const courseName = ref('')
 
-// Camera
-const videoEl = ref(null)
+const videoEl   = ref(null)
 const cameraError = ref('')
-let cameraStream = null
+let cameraStream  = null
 
-// Result
 const checkInResult = ref(null)
-
-// ── Computed labels for the invalid state ────────────────────────────────────
 const invalidReason = ref('')
+
 const invalidTitle = computed(() =>
   invalidReason.value === 'EXPIRED' ? 'Session Expired' : 'Invalid QR Code'
 )
@@ -162,143 +162,117 @@ const invalidBody = computed(() =>
     : 'This QR code is not recognised. Please scan the QR code shown by your lecturer.'
 )
 
-// ── Verify token on mount ────────────────────────────────────────────────────
 async function verifySession() {
   try {
     const response = await fetch(`/api/checkin/${token}/verify`)
-    const data = await response.json()
-
+    const data     = await response.json()
     if (data.valid) {
       courseName.value = data.courseName
-      state.value = 'ready'
+      state.value      = 'ready'
     } else {
       invalidReason.value = data.reason
-      state.value = 'invalid'
+      state.value         = 'invalid'
     }
   } catch {
     invalidReason.value = 'NOT_FOUND'
-    state.value = 'invalid'
+    state.value         = 'invalid'
   }
 }
 
-// ── Camera lifecycle ─────────────────────────────────────────────────────────
 async function startCamera() {
   cameraError.value = ''
-  state.value = 'camera'
-
+  state.value       = 'camera'
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
     })
-    // Attach stream to the <video> element once it's in the DOM
-    if (videoEl.value) {
-      videoEl.value.srcObject = cameraStream
-    }
+    if (videoEl.value) videoEl.value.srcObject = cameraStream
   } catch {
     cameraError.value = 'Camera access is required to check in. Please allow camera access and try again.'
   }
 }
 
 function stopCameraStream() {
-  if (cameraStream) {
-    cameraStream.getTracks().forEach((track) => track.stop())
-    cameraStream = null
-  }
+  if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null }
 }
 
-// ── Capture current video frame and POST to backend ─────────────────────────
 function captureAndSubmit() {
   if (!videoEl.value) return
-
-  // Capture the current frame synchronously before stopping the stream
   const canvas = document.createElement('canvas')
   canvas.width  = videoEl.value.videoWidth  || 640
   canvas.height = videoEl.value.videoHeight || 480
   const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    checkInResult.value = null
-    state.value = 'result'
-    return
-  }
+  if (!ctx) { checkInResult.value = null; state.value = 'result'; return }
   ctx.drawImage(videoEl.value, 0, 0)
-
-  // Stop stream now — frame is already captured on the canvas
   stopCameraStream()
   state.value = 'submitting'
-
   canvas.toBlob(async (blob) => {
-    if (!blob) {
-      checkInResult.value = null  // triggers fallback error template
-      state.value = 'result'
-      return
-    }
-
+    if (!blob) { checkInResult.value = null; state.value = 'result'; return }
     const formData = new FormData()
     formData.append('image', blob, 'capture.jpg')
-
     try {
-      const response = await fetch(`/api/checkin/${token}`, {
-        method: 'POST',
-        body: formData,
-        // No Content-Type header — browser sets multipart/form-data with boundary automatically
-      })
+      const response = await fetch(`/api/checkin/${token}`, { method: 'POST', body: formData })
       checkInResult.value = await response.json()
     } catch {
-      checkInResult.value = null  // triggers fallback error template
+      checkInResult.value = null
     }
-
     state.value = 'result'
   }, 'image/jpeg', 0.85)
 }
 
-// ── Try again — restart camera for another attempt ───────────────────────────
 function retryCamera() {
   checkInResult.value = null
   startCamera()
 }
 
-// ── Cleanup ───────────────────────────────────────────────────────────────────
 onUnmounted(stopCameraStream)
-
-// Kick off verification once the component is mounted
-onMounted(() => {
-  verifySession()
-})
+onMounted(verifySession)
 </script>
 
 <style scoped>
-/* ── Layout ────────────────────────────────────────────────────────────────── */
-.page {
+/* ── Page layout ──────────────────────────────── */
+.checkin-page {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--bg);
   display: flex;
   flex-direction: column;
 }
 
-.page-header {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: #fff;
-  padding: 1.25rem 1.5rem;
+/* ── Top bar ──────────────────────────────────── */
+.checkin-topbar {
+  background: var(--sidebar-bg);
+  padding: 0.875rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.header-content {
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-.brand {
-  font-size: 1rem;
+.checkin-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  color: #f1f5f9;
 }
 
-.header-subtitle {
-  font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.75);
-  margin-top: 0.1rem;
+.checkin-logo {
+  width: 26px;
+  height: 26px;
+  background: var(--primary);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.page-main {
+.checkin-sub {
+  font-size: var(--text-xs);
+  color: var(--sidebar-text);
+}
+
+/* ── Main ─────────────────────────────────────── */
+.checkin-main {
   flex: 1;
   display: flex;
   align-items: flex-start;
@@ -306,65 +280,92 @@ onMounted(() => {
   padding: 2rem 1rem;
 }
 
-/* ── Cards ─────────────────────────────────────────────────────────────────── */
-.checkin-card,
-.status-card {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+/* ── Cards ────────────────────────────────────── */
+.checkin-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   padding: 2rem 1.75rem;
   width: 100%;
   max-width: 400px;
+  box-shadow: var(--shadow-md);
+}
+
+.center-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
 
-.status-card--error {
-  border: 1px solid #fecaca;
-}
-
-/* ── Course badge ───────────────────────────────────────────────────────────── */
-.course-badge {
+/* ── Course pill ──────────────────────────────── */
+.course-pill {
   display: inline-block;
-  background: #ede9fe;
-  color: #5b21b6;
-  font-size: 0.78rem;
+  background: var(--primary-surface);
+  color: var(--primary);
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  margin-bottom: 1.25rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--primary-border);
+  margin-bottom: 0.875rem;
 }
 
-/* ── Check-in card text ─────────────────────────────────────────────────────── */
-.checkin-title {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0 0 0.6rem;
+/* ── State content ────────────────────────────── */
+.state-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
 }
 
-.checkin-hint {
-  font-size: 0.875rem;
-  color: #6b7280;
-  line-height: 1.6;
+.state-body {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.65;
   margin: 0 0 1.5rem;
 }
 
-/* ── Viewfinder ─────────────────────────────────────────────────────────────── */
+.state-msg {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin: 0.875rem 0 0;
+}
+
+/* ── State icons ──────────────────────────────── */
+.state-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.25rem;
+  border: 1px solid;
+}
+
+.success-icon { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+.error-icon   { background: var(--error-bg);   color: var(--error);   border-color: var(--error-border);   }
+.warning-icon { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+.info-icon    { background: var(--info-bg);    color: var(--info);    border-color: var(--info-border);    }
+
+/* ── Viewfinder ───────────────────────────────── */
 .viewfinder {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: #000;
-  margin-bottom: 1rem;
+  margin-bottom: 0.25rem;
 }
 
 .video-feed {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* mirror — more natural for front camera */
+  transform: scaleX(-1);
 }
 
 .viewfinder-overlay {
@@ -376,112 +377,78 @@ onMounted(() => {
   pointer-events: none;
 }
 
-/* Subtle oval guide to help students centre their face */
 .face-guide {
   width: 58%;
   height: 72%;
-  border: 2.5px solid rgba(255, 255, 255, 0.65);
+  border: 2.5px solid rgba(255,255,255,0.7);
   border-radius: 50%;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.3);
 }
 
-/* ── Primary button ──────────────────────────────────────────────────────────── */
-.primary-button {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.primary-button:hover:not(:disabled) { background: #4338ca; }
-.primary-button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-/* ── Status icons ───────────────────────────────────────────────────────────── */
-.status-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  font-size: 1.5rem;
+/* ── Camera error ─────────────────────────────── */
+.camera-error {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  margin: 0 auto 1.25rem;
-}
-
-.status-icon--success { background: #dcfce7; color: #15803d; }
-.status-icon--info    { background: #dbeafe; color: #1d4ed8; }
-.status-icon--warning { background: #fef9c3; color: #854d0e; }
-.status-icon--error   { background: #fee2e2; color: #b91c1c; }
-
-.status-title {
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0 0 0.5rem;
-}
-
-.status-body {
-  font-size: 0.9rem;
-  color: #6b7280;
-  line-height: 1.6;
-  margin: 0 0 1.5rem;
-}
-
-.status-message {
-  color: #6b7280;
-  font-size: 0.9rem;
-  margin: 0.75rem 0 0;
-}
-
-/* ── Spinner ─────────────────────────────────────────────────────────────────── */
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid #e5e7eb;
-  border-top-color: #4f46e5;
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-  margin: 0 auto;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ── Error / info inline ─────────────────────────────────────────────────────── */
-.inline-error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  text-align: left;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 1.5rem;
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius);
+  color: var(--error-text);
+  font-size: var(--text-sm);
   margin-bottom: 1rem;
 }
 
-.retry-link {
+.link-btn {
   background: none;
   border: none;
-  color: #4f46e5;
-  font-size: 0.875rem;
+  color: var(--primary);
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   padding: 0;
-  margin-top: 0.4rem;
-  display: inline-block;
+  margin-top: 0.25rem;
+  font-family: var(--font);
 }
-.retry-link:hover { text-decoration: underline; }
+.link-btn:hover { text-decoration: underline; }
 
-/* ── Responsive ──────────────────────────────────────────────────────────────── */
+/* ── Primary action button ────────────────────── */
+.checkin-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: var(--text-base);
+  font-weight: 500;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.checkin-btn:hover { background: var(--primary-dark); }
+
+/* ── Spinner ──────────────────────────────────── */
+.spin-lg {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+  margin-bottom: 0.25rem;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Responsive ───────────────────────────────── */
 @media (max-width: 440px) {
-  .page-main { padding: 1rem 0.75rem; }
-  .checkin-card, .status-card { padding: 1.5rem 1.25rem; }
+  .checkin-main  { padding: 1rem 0.75rem; }
+  .checkin-card  { padding: 1.5rem 1.25rem; }
 }
 </style>

@@ -35,10 +35,6 @@ public class CheckInService {
     private final FaceRecognitionService faceRecognitionService;
     private final ApplicationEventPublisher eventPublisher;
 
-    /**
-     * Validates a QR token and returns session metadata if active.
-     * Called by {@code GET /api/checkin/{token}/verify}.
-     */
     @Transactional(readOnly = true)
     public VerifyResponse verifyToken(String token) {
         Optional<AttendanceSession> sessionOpt = sessionRepository.findByQrTokenWithCourse(token);
@@ -52,13 +48,6 @@ public class CheckInService {
         return new VerifyResponse(true, null, session.getCourse().getName(), session.getId());
     }
 
-    /**
-     * Processes a face image for student check-in.
-     * Called by {@code POST /api/checkin/{token}}.
-     *
-     * <p>Pipeline: validate token → run face recognition → check for duplicate →
-     * save record → publish event.
-     */
     @Transactional
     public CheckInResponse checkIn(String token, byte[] imageBytes) {
         Optional<AttendanceSession> sessionOpt = sessionRepository.findByQrTokenWithCourse(token);
@@ -99,7 +88,6 @@ public class CheckInService {
                 .build();
         recordRepository.save(record);
 
-        // Observer pattern: publish event — the listener logs the check-in independently
         eventPublisher.publishEvent(
                 new AttendanceRecordCreatedEvent(session.getId(), student.getId(), student.getName()));
 

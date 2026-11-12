@@ -66,9 +66,6 @@ public class JwtService {
     }
 
     private Key signingKey() {
-        // Use raw UTF-8 bytes of the secret. The secret must be at least 32 characters
-        // for HS256 (256-bit key). The dev default is 43 chars; production should use
-        // a cryptographically random string set via the JWT_SECRET environment variable.
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 }
