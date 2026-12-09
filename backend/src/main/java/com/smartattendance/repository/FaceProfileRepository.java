@@ -17,7 +17,7 @@ public interface FaceProfileRepository extends JpaRepository<FaceProfile, Long> 
     boolean existsByStudentId(Long studentId);
 
     // Returns only the student IDs that have a face profile WITH a computed embedding.
-    // A profile row with null embeddingJson means detection failed — the student won't
+    // A profile row with null embeddingJson means detection failed - the student won't
     // be matched at check-in, so showing them as "Enrolled" would be misleading.
     @Query("""
             SELECT fp.student.id FROM FaceProfile fp
@@ -27,7 +27,7 @@ public interface FaceProfileRepository extends JpaRepository<FaceProfile, Long> 
             """)
     Set<Long> findStudentIdsWithProfileIn(@Param("studentIds") List<Long> studentIds);
 
-    // Eagerly fetches student for all profiles — used by DataSeeder to avoid LazyInitializationException
+    // Eagerly fetches student for all profiles - used by DataSeeder to avoid LazyInitializationException
     @Query("SELECT fp FROM FaceProfile fp JOIN FETCH fp.student")
     List<FaceProfile> findAllWithStudent();
 

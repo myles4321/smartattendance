@@ -27,7 +27,7 @@ public class NetworkRestrictionFilter extends OncePerRequestFilter {
     public void init() {
         if (allowedNetworksConfig == null || allowedNetworksConfig.isBlank()) {
             allowedMatchers = List.of(); // empty = restriction disabled
-            log.info("NetworkRestrictionFilter: no networks configured — check-in is open to all IPs.");
+            log.info("NetworkRestrictionFilter: no networks configured - check-in is open to all IPs.");
             return;
         }
 
@@ -56,12 +56,12 @@ public class NetworkRestrictionFilter extends OncePerRequestFilter {
             try {
                 return m.matches(clientIp);
             } catch (Exception e) {
-                return false; // malformed IP — deny
+                return false; // malformed IP - deny
             }
         });
 
         if (!allowed) {
-            log.warn("NetworkRestrictionFilter: check-in blocked for IP {} — not in allowed networks.", clientIp);
+            log.warn("NetworkRestrictionFilter: check-in blocked for IP {} - not in allowed networks.", clientIp);
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json");
             response.getWriter().write("{\"valid\":false,\"reason\":\"NETWORK_RESTRICTED\"}");

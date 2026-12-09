@@ -28,12 +28,12 @@
         </p>
       </div>
       <div v-if="report" style="display: flex; gap: 0.5rem;">
-        <button class="btn btn-secondary" :disabled="exporting" @click="exportReport('csv')">
+        <button class="btn btn-secondary" :disabled="exporting !== ''" @click="exportReport('csv')">
           <span v-if="exporting === 'csv'" class="spinner spinner-muted" aria-hidden="true"></span>
           <Download v-else :size="15" />
           {{ exporting === 'csv' ? 'Exporting…' : 'CSV' }}
         </button>
-        <button class="btn btn-secondary" :disabled="exporting" @click="exportReport('pdf')">
+        <button class="btn btn-secondary" :disabled="exporting !== ''" @click="exportReport('pdf')">
           <span v-if="exporting === 'pdf'" class="spinner spinner-muted" aria-hidden="true"></span>
           <Download v-else :size="15" />
           {{ exporting === 'pdf' ? 'Exporting…' : 'PDF' }}
@@ -187,7 +187,7 @@ async function exportReport(format) {
     document.body.appendChild(anchor)
     anchor.click()
     document.body.removeChild(anchor)
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 150)
   } catch {
     exportError.value = 'Export failed. Please try again.'
   } finally {
@@ -200,7 +200,7 @@ function formatDate(dateStr) {
 }
 
 function formatTime(dateTimeStr) {
-  if (!dateTimeStr) return '—'
+  if (!dateTimeStr) return '-'
   return new Date(dateTimeStr).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 }
 

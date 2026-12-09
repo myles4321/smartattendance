@@ -144,10 +144,10 @@ public class AdminController {
      *
      * <p>Accepts a multipart form with:
      * <ul>
-     *   <li>{@code name}     — full name</li>
-     *   <li>{@code email}    — student email (optional)</li>
-     *   <li>{@code courseId} — Long ID of the course to enrol the student in</li>
-     *   <li>{@code photo}    — JPEG or PNG reference photo for face recognition</li>
+     *   <li>{@code name}     - full name</li>
+     *   <li>{@code email}    - student email (optional)</li>
+     *   <li>{@code courseId} - Long ID of the course to enrol the student in</li>
+     *   <li>{@code photo}    - JPEG or PNG reference photo for face recognition</li>
      * </ul>
      * <p>The student number (e.g. {@code B00000021}) is auto-assigned from the DB primary key.
      */

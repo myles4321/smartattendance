@@ -144,7 +144,7 @@ async function handleAccept() {
     const message = err.response?.data?.message || err.response?.data
     submitError.value = typeof message === 'string'
       ? message
-      : 'Could not activate your account. The link may have expired — ask your administrator for a new one.'
+      : 'Could not activate your account. The link may have expired - ask your administrator for a new one.'
   } finally {
     submitting.value = false
   }

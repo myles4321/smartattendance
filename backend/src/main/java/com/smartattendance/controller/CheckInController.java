@@ -17,13 +17,13 @@ import java.io.IOException;
 /**
  * Public endpoints for the student check-in flow.
  *
- * <p>No authentication required — these routes are permitted in {@code SecurityConfig}
+ * <p>No authentication required - these routes are permitted in {@code SecurityConfig}
  * via {@code .requestMatchers("/api/checkin/**").permitAll()}.
  *
  * <p>Endpoints:
  * <ul>
- *   <li>{@code GET  /api/checkin/{token}/verify} — validate QR token before showing camera</li>
- *   <li>{@code POST /api/checkin/{token}}        — submit face photo for recognition</li>
+ *   <li>{@code GET  /api/checkin/{token}/verify} - validate QR token before showing camera</li>
+ *   <li>{@code POST /api/checkin/{token}}        - submit face photo for recognition</li>
  * </ul>
  */
 @RestController

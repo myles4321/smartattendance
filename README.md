@@ -145,10 +145,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=postgres
 The student check-in page requires HTTPS for camera access on mobile browsers. Use ngrok to tunnel the backend during a demo:
 
 ```bash
-ngrok http 8080
+ngrok http 5173
 ```
 
-Update `checkin.base-url` in `application.properties` to the ngrok HTTPS URL, then restart the backend. The frontend dev proxy forwards `/api` to `localhost:8080` automatically.
+Copy the HTTPS forwarding URL and update `checkin.base-url` in `application.properties` to the ngrok URL, then restart the backend. The Vite dev server proxies all `/api` calls to `localhost:8080` automatically, so the phone gets the Vue app and API calls still reach the backend.
 
 ## Seed Data
 

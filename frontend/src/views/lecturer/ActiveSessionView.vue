@@ -21,7 +21,7 @@
           <span v-if="session" class="badge badge-success">Live</span>
         </div>
         <p v-if="session" class="page-subtitle">
-          {{ session.courseCode }} — {{ formatDate(session.classDate) }}
+          {{ session.courseCode }} - {{ formatDate(session.classDate) }}
         </p>
       </div>
     </div>

@@ -10,7 +10,7 @@ package com.smartattendance.recognition;
  */
 public record MatchResult(boolean matched, boolean faceDetected, Long studentId, float confidence) {
 
-    /** No face was detected in the image — camera angle, lighting, or obstruction. */
+    /** No face was detected in the image - camera angle, lighting, or obstruction. */
     public static MatchResult noFace() {
         return new MatchResult(false, false, null, 0f);
     }

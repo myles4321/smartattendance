@@ -19,7 +19,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("SELECT s FROM Student s JOIN FETCH s.course ORDER BY s.id ASC")
     List<Student> findAllWithCourse();
 
-    /** Returns [courseId, count] pairs for the given course IDs — avoids N+1 on course list. */
+    /** Returns [courseId, count] pairs for the given course IDs - avoids N+1 on course list. */
     @Query("SELECT s.course.id, COUNT(s) FROM Student s WHERE s.course.id IN :courseIds GROUP BY s.course.id")
     List<Object[]> countByCourseIdIn(@Param("courseIds") List<Long> courseIds);
 }

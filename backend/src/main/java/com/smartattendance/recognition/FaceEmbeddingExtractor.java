@@ -28,7 +28,7 @@ public class FaceEmbeddingExtractor {
             available = true;
             log.info("FaceEmbeddingExtractor: FaceRecognizerSF (SFace) loaded from {}", modelPath);
         } catch (Exception e) {
-            log.warn("FaceEmbeddingExtractor: could not load SFace from '{}' — embedding unavailable.", modelFile, e);
+            log.warn("FaceEmbeddingExtractor: could not load SFace from '{}' - embedding unavailable.", modelFile, e);
         }
     }
 

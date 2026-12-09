@@ -48,7 +48,7 @@
                   <span class="badge badge-primary">{{ lecturer.courseCode }}</span>
                   <span style="color: var(--text-secondary); font-size: var(--text-sm);">{{ lecturer.courseName }}</span>
                 </span>
-                <span v-else style="color: var(--text-muted);">—</span>
+                <span v-else style="color: var(--text-muted);">-</span>
               </td>
               <td>
                 <span class="badge" :class="lecturer.status === 'ACTIVE' ? 'badge-success' : 'badge-warning'">
@@ -64,7 +64,7 @@
     <div v-if="inviteUrl" class="invite-result">
       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.625rem;">
         <CheckCircle2 :size="16" color="var(--success)" />
-        <span style="font-size: var(--text-sm); font-weight: 600; color: var(--success-text);">Invite link created — share this with the lecturer</span>
+        <span style="font-size: var(--text-sm); font-weight: 600; color: var(--success-text);">Invite link created - share this with the lecturer</span>
       </div>
       <div class="invite-link-row">
         <code class="invite-link-code">{{ inviteUrl }}</code>
@@ -219,7 +219,7 @@ async function handleInvite() {
     const status = err.response?.status
     if (status === 409)      formError.value = 'A lecturer with this email already exists.'
     else if (status === 404) formError.value = 'Selected course not found.'
-    else if (status === 400) formError.value = 'Please check your inputs — enter a valid name and email.'
+    else if (status === 400) formError.value = 'Please check your inputs - enter a valid name and email.'
     else                     formError.value = 'Something went wrong. Please try again.'
   } finally {
     submitting.value = false

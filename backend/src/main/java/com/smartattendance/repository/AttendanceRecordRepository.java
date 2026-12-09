@@ -17,7 +17,7 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     long countBySessionId(Long sessionId);
 
-    // Returns [sessionId, count] pairs for all given sessions — avoids N+1 in session list
+    // Returns [sessionId, count] pairs for all given sessions - avoids N+1 in session list
     @Query("SELECT r.session.id, COUNT(r) FROM AttendanceRecord r WHERE r.session.id IN :sessionIds GROUP BY r.session.id")
     List<Object[]> countBySessionIdIn(@Param("sessionIds") List<Long> sessionIds);
 
@@ -32,7 +32,7 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
             @Param("sessionId") Long sessionId,
             @Param("studentId") Long studentId);
 
-    // Returns [studentId, count] pairs — counts how many sessions each student attended in a course
+    // Returns [studentId, count] pairs - counts how many sessions each student attended in a course
     @Query("SELECT r.student.id, COUNT(r) FROM AttendanceRecord r WHERE r.session.course.id = :courseId GROUP BY r.student.id")
     List<Object[]> countAttendancePerStudentForCourse(@Param("courseId") Long courseId);
 }

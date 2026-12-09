@@ -83,7 +83,7 @@ const routes = [
     component: ActiveSessionView,
     meta: { requiresAuth: true, role: 'LECTURER' },
   },
-  // ── Check-in (public — no auth required) ──
+  // ── Check-in (public - no auth required) ──
   {
     path: '/checkin/:token',
     name: 'checkin',

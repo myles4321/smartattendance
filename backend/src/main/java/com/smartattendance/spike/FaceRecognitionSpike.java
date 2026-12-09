@@ -21,7 +21,7 @@ import org.bytedeco.opencv.opencv_core.Scalar;
  *   [SPIKE] OpenCV version: 4.x.x
  *   [SPIKE] Created test Mat: 100x100, type=16, channels=3
  *   [SPIKE] Mat is not empty: true
- *   [SPIKE] Face recognition spike PASSED — JavaCV is ready.
+ *   [SPIKE] Face recognition spike PASSED - JavaCV is ready.
  */
 public class FaceRecognitionSpike {
 
@@ -48,10 +48,10 @@ public class FaceRecognitionSpike {
             // Release native memory explicitly (good practice for Mat objects)
             testMat.release();
 
-            System.out.println("[SPIKE] Face recognition spike PASSED — JavaCV is ready.");
+            System.out.println("[SPIKE] Face recognition spike PASSED - JavaCV is ready.");
 
         } catch (Exception e) {
-            System.err.println("[SPIKE] FAILED — JavaCV could not load the OpenCV native library.");
+            System.err.println("[SPIKE] FAILED - JavaCV could not load the OpenCV native library.");
             System.err.println("[SPIKE] Error: " + e.getMessage());
             System.err.println("[SPIKE] Check that opencv-platform is in pom.xml and Maven dependencies are resolved.");
             e.printStackTrace();

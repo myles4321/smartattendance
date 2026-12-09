@@ -122,7 +122,7 @@
             <template v-else>
               <Upload :size="24" class="drop-icon" />
               <p class="drop-text">Click or drag a photo here</p>
-              <p class="drop-hint">JPEG or PNG — used for face recognition at check-in</p>
+              <p class="drop-hint">JPEG or PNG - used for face recognition at check-in</p>
             </template>
           </div>
           <input
@@ -149,7 +149,7 @@
   <div v-if="reuploadTarget" class="modal-overlay" @click.self="closeReupload">
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h2 class="modal-title">Replace Photo — {{ reuploadTarget.name }}</h2>
+        <h2 class="modal-title">Replace Photo - {{ reuploadTarget.name }}</h2>
         <button class="btn btn-icon btn-ghost" @click="closeReupload" aria-label="Close"><X :size="18" /></button>
       </div>
       <div class="modal-body">
@@ -232,7 +232,7 @@ async function fetchCourses() {
   try {
     const { data } = await api.get('/admin/courses')
     courses.value = data
-  } catch { /* ignore — dropdown will show empty */ }
+  } catch { /* ignore - dropdown will show empty */ }
   finally { coursesLoading.value = false }
 }
 

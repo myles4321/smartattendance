@@ -30,7 +30,7 @@ public class FaceRecognitionService {
 
     public MatchResult identifyStudent(byte[] imageBytes, Long courseId) {
         if (!detector.isAvailable() || !extractor.isAvailable()) {
-            log.warn("FaceRecognitionService: detector or extractor not available — returning noFace.");
+            log.warn("FaceRecognitionService: detector or extractor not available - returning noFace.");
             return MatchResult.noFace();
         }
 
@@ -51,7 +51,7 @@ public class FaceRecognitionService {
         FaceDetector.DetectionResult detection = detector.detect(image);
 
         if (detection == null) {
-            log.info("FaceRecognitionService: no face detected in live capture — returning noFace.");
+            log.info("FaceRecognitionService: no face detected in live capture - returning noFace.");
             return MatchResult.noFace();
         }
 
@@ -87,7 +87,7 @@ public class FaceRecognitionService {
                 }
                 candidates.add(new StudentEmbedding(profile.getStudent().getId(), embedding));
             } catch (Exception e) {
-                log.warn("FaceRecognitionService: failed to deserialise embedding for student {} — skipping.",
+                log.warn("FaceRecognitionService: failed to deserialise embedding for student {} - skipping.",
                         profile.getStudent().getId(), e);
             }
         }

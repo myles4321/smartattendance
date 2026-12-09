@@ -45,7 +45,7 @@ public class EmailNotificationListener {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(mailFrom);
             message.setTo(student.getEmail());
-            message.setSubject("Attendance Confirmed — " + courseName);
+            message.setSubject("Attendance Confirmed - " + courseName);
             message.setText(
                     "Hi " + student.getName() + ",\n\n"
                     + "Your attendance has been recorded for " + courseName

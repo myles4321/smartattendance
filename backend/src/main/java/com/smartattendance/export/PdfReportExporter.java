@@ -49,7 +49,7 @@ public class PdfReportExporter implements ReportExporter {
             document.add(title);
 
             String subtitle = report.session().courseName()
-                    + " (" + report.session().courseCode() + ")  —  "
+                    + " (" + report.session().courseCode() + ")  -  "
                     + report.session().classDate();
             Paragraph sub = new Paragraph(subtitle, subtitleFont);
             sub.setAlignment(Element.ALIGN_CENTER);

@@ -331,12 +331,14 @@ async function fetchAnalytics() {
   try {
     const { data } = await api.get(`/lecturer/courses/${courseId}/analytics`)
     analyticsData.value = data
-    await nextTick()
-    renderChart()
   } catch {
     analyticsError.value = true
   } finally {
     analyticsLoading.value = false
+  }
+  if (!analyticsError.value && analyticsData.value.length > 0) {
+    await nextTick()
+    renderChart()
   }
 }
 

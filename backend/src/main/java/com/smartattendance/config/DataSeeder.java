@@ -49,7 +49,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         // Idempotent: skip entirely if the admin account already exists
         if (userRepository.findByEmail("admin@smartattendance.com").isPresent()) {
-            log.info("Seed data already present — skipping.");
+            log.info("Seed data already present - skipping.");
             return;
         }
 
@@ -72,7 +72,7 @@ public class DataSeeder implements CommandLineRunner {
 
     private void computeEmbeddings() {
         if (!faceDetector.isAvailable() || !faceEmbeddingExtractor.isAvailable()) {
-            log.info("Face recognition models not loaded — skipping embedding computation. " +
+            log.info("Face recognition models not loaded - skipping embedding computation. " +
                      "Add model files to the models/ directory to enable this.");
             return;
         }
@@ -85,7 +85,7 @@ public class DataSeeder implements CommandLineRunner {
             String imagePath = "models/faces/" + profile.getStudent().getStudentId() + ".jpg";
             File imageFile = new File(imagePath);
             if (!imageFile.exists()) {
-                log.debug("Reference image not found for student {} at '{}' — skipping.",
+                log.debug("Reference image not found for student {} at '{}' - skipping.",
                         profile.getStudent().getId(), imagePath);
                 skipped++;
                 continue;
@@ -99,7 +99,7 @@ public class DataSeeder implements CommandLineRunner {
                 rawData.release();
 
                 if (image.empty()) {
-                    log.warn("Could not decode reference image for student {} — skipping.",
+                    log.warn("Could not decode reference image for student {} - skipping.",
                             profile.getStudent().getId());
                     skipped++;
                     continue;
@@ -108,7 +108,7 @@ public class DataSeeder implements CommandLineRunner {
                 FaceDetector.DetectionResult detection = faceDetector.detect(image);
                 image.release();
                 if (detection == null) {
-                    log.info("No face detected in reference photo for student {} — skipping.",
+                    log.info("No face detected in reference photo for student {} - skipping.",
                             profile.getStudent().getId());
                     skipped++;
                     continue;
@@ -193,7 +193,7 @@ public class DataSeeder implements CommandLineRunner {
         List<Student> students = studentRepository.findByCourseId(course.getId());
         if (students.isEmpty()) return;
 
-        int[][] presentCounts = {{6, 2}, {9, 0}, {5, 2}}; // {faceScan, manual} — totals: 8, 9, 7 present
+        int[][] presentCounts = {{6, 2}, {9, 0}, {5, 2}}; // {faceScan, manual} - totals: 8, 9, 7 present
         int[] daysAgo = {7, 14, 21};
 
         for (int i = 0; i < 3; i++) {

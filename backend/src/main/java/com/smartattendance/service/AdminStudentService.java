@@ -104,11 +104,11 @@ public class AdminStudentService {
 
     private boolean tryComputeEmbedding(Student student, byte[] photoBytes) {
         if (photoBytes == null || photoBytes.length == 0) {
-            log.warn("AdminStudentService: no photo bytes for student {} — skipping embedding.", student.getId());
+            log.warn("AdminStudentService: no photo bytes for student {} - skipping embedding.", student.getId());
             return false;
         }
         if (!faceDetector.isAvailable() || !faceEmbeddingExtractor.isAvailable()) {
-            log.warn("AdminStudentService: face recognition models not loaded — storing profile without embedding.");
+            log.warn("AdminStudentService: face recognition models not loaded - storing profile without embedding.");
             saveFaceProfile(student, null);
             return true; // profile created, embedding pending
         }
@@ -123,7 +123,7 @@ public class AdminStudentService {
         try {
             FaceDetector.DetectionResult detection = faceDetector.detect(image);
             if (detection == null) {
-                log.warn("AdminStudentService: no face detected in photo for student {} — no embedding stored.", student.getId());
+                log.warn("AdminStudentService: no face detected in photo for student {} - no embedding stored.", student.getId());
                 return false;
             }
 

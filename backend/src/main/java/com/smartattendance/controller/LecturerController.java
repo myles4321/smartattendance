@@ -83,7 +83,7 @@ public class LecturerController {
         List<Student> students = studentRepository.findByCourseId(courseId);
         List<Long> studentIds = students.stream().map(Student::getId).toList();
 
-        // Batch lookup — one query instead of one-per-student
+        // Batch lookup - one query instead of one-per-student
         Set<Long> studentIdsWithProfile = studentIds.isEmpty()
                 ? Set.of()
                 : faceProfileRepository.findStudentIdsWithProfileIn(studentIds);
@@ -114,7 +114,7 @@ public class LecturerController {
                 .map(AttendanceSession::getId)
                 .toList();
 
-        // Batch count — one GROUP BY query instead of one count-per-session
+        // Batch count - one GROUP BY query instead of one count-per-session
         Map<Long, Long> presentCountBySession = sessionIds.isEmpty()
                 ? Map.of()
                 : recordRepository.countBySessionIdIn(sessionIds).stream()
@@ -126,7 +126,7 @@ public class LecturerController {
         return sessions.stream()
                 .map(s -> {
                     // A session whose QR has expired but was never explicitly closed
-                    // is effectively closed — treat it that way in the list view.
+                    // is effectively closed - treat it that way in the list view.
                     boolean effectivelyClosed = s.getStatus() == SessionStatus.CLOSED
                             || s.getExpiresAt().isBefore(now);
                     return new SessionSummary(

@@ -1,6 +1,6 @@
 <template>
   <div style="font-family: monospace; padding: 2rem;">
-    <h2>SmartAttendance — Phase 0 Health Check</h2>
+    <h2>SmartAttendance - Phase 0 Health Check</h2>
 
     <div v-if="loading">Calling backend...</div>
 

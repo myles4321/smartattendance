@@ -25,7 +25,7 @@ public class AttendanceSession {
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
-    // The lecturer who started this session — used for ownership checks
+    // The lecturer who started this session - used for ownership checks
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id", nullable = false)
     private User createdBy;

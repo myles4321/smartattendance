@@ -46,7 +46,7 @@
             <tr v-for="course in courses" :key="course.id">
               <td style="font-weight: 500;">{{ course.name }}</td>
               <td><span class="badge badge-primary mono">{{ course.courseCode }}</span></td>
-              <td style="color: var(--text-secondary);">{{ course.studentCount ?? '—' }}</td>
+              <td style="color: var(--text-secondary);">{{ course.studentCount ?? '-' }}</td>
             </tr>
           </tbody>
         </table>

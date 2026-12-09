@@ -14,7 +14,7 @@ public interface LecturerCourseAssignmentRepository extends JpaRepository<Lectur
     @Query("SELECT a FROM LecturerCourseAssignment a JOIN FETCH a.course WHERE a.lecturer.id = :lecturerId")
     List<LecturerCourseAssignment> findByLecturerId(@Param("lecturerId") Long lecturerId);
 
-    // Batch lookup for all lecturers — avoids N+1 in the lecturer list view
+    // Batch lookup for all lecturers - avoids N+1 in the lecturer list view
     @Query("SELECT a FROM LecturerCourseAssignment a JOIN FETCH a.course WHERE a.lecturer.id IN :lecturerIds")
     List<LecturerCourseAssignment> findByLecturerIdIn(@Param("lecturerIds") List<Long> lecturerIds);
 

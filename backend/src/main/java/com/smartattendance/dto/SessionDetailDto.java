@@ -15,7 +15,7 @@ public record SessionDetailDto(
         String courseName,
         String courseCode
 ) {
-    /** Convenience factory — requires course to be eagerly loaded on the session. */
+    /** Convenience factory - requires course to be eagerly loaded on the session. */
     public static SessionDetailDto from(AttendanceSession session) {
         return new SessionDetailDto(
                 session.getId(),

@@ -217,7 +217,7 @@ function logout() {
   min-height: 100vh;
 }
 
-/* ─── Responsive — mobile top bar ─────────────── */
+/* ─── Responsive - mobile top bar ─────────────── */
 @media (max-width: 768px) {
   .shell { flex-direction: column; }
 

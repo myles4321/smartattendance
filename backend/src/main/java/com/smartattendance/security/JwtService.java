@@ -43,7 +43,7 @@ public class JwtService {
     }
 
     public Long extractUserId(String token) {
-        // jjwt deserialises numeric claims as Integer when small — cast safely to Long
+        // jjwt deserialises numeric claims as Integer when small - cast safely to Long
         Object userId = parseClaims(token).get("userId");
         return userId instanceof Integer ? ((Integer) userId).longValue() : (Long) userId;
     }
