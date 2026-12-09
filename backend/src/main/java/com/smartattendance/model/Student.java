@@ -19,7 +19,6 @@ public class Student {
     @Column(nullable = false)
     private String name;
 
-    // University-issued student number, e.g. "B00123456"
     @Column(nullable = false, unique = true)
     private String studentId;
 

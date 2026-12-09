@@ -39,7 +39,7 @@ public class FaceDetector {
         try {
             cascade = new CascadeClassifier(cascadePath);
             if (cascade.empty()) {
-                log.warn("FaceDetector: cascade is empty — detection unavailable.");
+                log.warn("FaceDetector: cascade is empty: detection unavailable.");
                 return;
             }
             available = true;

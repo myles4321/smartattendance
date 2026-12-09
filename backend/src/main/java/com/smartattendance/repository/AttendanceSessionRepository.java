@@ -31,4 +31,6 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
     // without an open transaction (open-in-view=false)
     @Query("SELECT s FROM AttendanceSession s JOIN FETCH s.course WHERE s.qrToken = :token")
     Optional<AttendanceSession> findByQrTokenWithCourse(@Param("token") String token);
+
+    long countByCourseId(Long courseId);
 }

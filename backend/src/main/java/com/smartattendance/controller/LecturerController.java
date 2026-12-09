@@ -6,7 +6,9 @@ import com.smartattendance.dto.OverrideRequest;
 import com.smartattendance.dto.SessionDetailDto;
 import com.smartattendance.dto.SessionReportDto;
 import com.smartattendance.dto.SessionSummary;
+import com.smartattendance.dto.StudentAnalyticsDto;
 import com.smartattendance.dto.StudentSummary;
+import com.smartattendance.service.AnalyticsService;
 import com.smartattendance.export.ReportExporter;
 import com.smartattendance.model.enums.SessionStatus;
 import com.smartattendance.export.ReportExporterFactory;
@@ -58,6 +60,7 @@ public class LecturerController {
     private final QRCodeService qrCodeService;
     private final ReportService reportService;
     private final ReportExporterFactory exporterFactory;
+    private final AnalyticsService analyticsService;
 
     @GetMapping("/courses")
     public List<CourseSummary> getMyCourses(@AuthenticationPrincipal User lecturer) {
@@ -204,7 +207,7 @@ public class LecturerController {
             exporter = exporterFactory.getExporter(format);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unknown export format '" + format + "'. Supported: csv");
+                    "Unknown export format '" + format + "'. Supported: csv, pdf");
         }
 
         byte[] data = exporter.export(report);
@@ -213,6 +216,13 @@ public class LecturerController {
                         "attachment; filename=\"" + exporter.filename(report) + "\"")
                 .contentType(MediaType.parseMediaType(exporter.contentType()))
                 .body(data);
+    }
+
+    @GetMapping("/courses/{courseId}/analytics")
+    public List<StudentAnalyticsDto> getCourseAnalytics(
+            @PathVariable Long courseId,
+            @AuthenticationPrincipal User lecturer) {
+        return analyticsService.getCourseAnalytics(courseId, lecturer.getId());
     }
 
     private void verifyLecturerOwnsCourse(Long lecturerId, Long courseId) {

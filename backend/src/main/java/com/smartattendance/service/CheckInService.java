@@ -70,7 +70,6 @@ public class CheckInService {
 
         Student student = studentRepository.findById(matchResult.studentId())
                 .orElseThrow(() -> {
-                    // Should never happen — the matched ID came from a stored FaceProfile
                     log.error("Face match returned studentId={} but student not found in DB",
                             matchResult.studentId());
                     return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,

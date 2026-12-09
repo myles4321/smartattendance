@@ -212,7 +212,7 @@ class ReportControllerTest {
     void exportUnknownFormat_returns400() throws Exception {
         Long sessionId = createSarahSession(LocalDate.now().plusDays(39));
 
-        mockMvc.perform(get("/api/lecturer/sessions/" + sessionId + "/export?format=pdf")
+        mockMvc.perform(get("/api/lecturer/sessions/" + sessionId + "/export?format=xml")
                         .header("Authorization", "Bearer " + sarahToken()))
                 .andExpect(status().isBadRequest());
     }

@@ -31,4 +31,8 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     void deleteBySessionIdAndStudentId(
             @Param("sessionId") Long sessionId,
             @Param("studentId") Long studentId);
+
+    // Returns [studentId, count] pairs — counts how many sessions each student attended in a course
+    @Query("SELECT r.student.id, COUNT(r) FROM AttendanceRecord r WHERE r.session.course.id = :courseId GROUP BY r.student.id")
+    List<Object[]> countAttendancePerStudentForCourse(@Param("courseId") Long courseId);
 }

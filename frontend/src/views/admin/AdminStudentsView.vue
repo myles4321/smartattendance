@@ -97,7 +97,7 @@
           <select id="sCourse" v-model="form.courseId" class="form-select" :disabled="submitting || coursesLoading">
             <option value="" disabled>{{ coursesLoading ? 'Loading…' : 'Select a course' }}</option>
             <option v-for="course in courses" :key="course.id" :value="course.id">
-              {{ course.courseCode }} — {{ course.name }}
+              {{ course.courseCode }}: {{ course.name }}
             </option>
           </select>
         </div>

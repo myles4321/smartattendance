@@ -27,6 +27,10 @@ public interface FaceProfileRepository extends JpaRepository<FaceProfile, Long> 
             """)
     Set<Long> findStudentIdsWithProfileIn(@Param("studentIds") List<Long> studentIds);
 
+    // Eagerly fetches student for all profiles — used by DataSeeder to avoid LazyInitializationException
+    @Query("SELECT fp FROM FaceProfile fp JOIN FETCH fp.student")
+    List<FaceProfile> findAllWithStudent();
+
     // Loads all profiles with computed embeddings for students in a given course.
     // JOIN FETCH ensures student.id is accessible outside a transaction (open-in-view=false).
     @Query("""

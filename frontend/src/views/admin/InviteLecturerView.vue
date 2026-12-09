@@ -127,7 +127,7 @@
             >
               <option value="" disabled>{{ coursesLoading ? 'Loading courses…' : 'Select a course' }}</option>
               <option v-for="course in courses" :key="course.id" :value="course.id">
-                {{ course.courseCode }} — {{ course.name }}
+                {{ course.courseCode }}: {{ course.name }}
               </option>
             </select>
             <p v-else class="form-error">

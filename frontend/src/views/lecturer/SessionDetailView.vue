@@ -27,16 +27,18 @@
           {{ report.session.courseName }} · {{ report.present.length }} present, {{ report.absent.length }} absent
         </p>
       </div>
-      <button
-        v-if="report"
-        class="btn btn-secondary"
-        :disabled="exporting"
-        @click="exportCsv"
-      >
-        <span v-if="exporting" class="spinner spinner-muted" aria-hidden="true"></span>
-        <Download v-else :size="15" />
-        {{ exporting ? 'Exporting…' : 'Export CSV' }}
-      </button>
+      <div v-if="report" style="display: flex; gap: 0.5rem;">
+        <button class="btn btn-secondary" :disabled="exporting" @click="exportReport('csv')">
+          <span v-if="exporting === 'csv'" class="spinner spinner-muted" aria-hidden="true"></span>
+          <Download v-else :size="15" />
+          {{ exporting === 'csv' ? 'Exporting…' : 'CSV' }}
+        </button>
+        <button class="btn btn-secondary" :disabled="exporting" @click="exportReport('pdf')">
+          <span v-if="exporting === 'pdf'" class="spinner spinner-muted" aria-hidden="true"></span>
+          <Download v-else :size="15" />
+          {{ exporting === 'pdf' ? 'Exporting…' : 'PDF' }}
+        </button>
+      </div>
     </div>
 
     <div v-if="loading" style="display: flex; flex-direction: column; gap: 0.75rem;">
@@ -138,7 +140,7 @@ const loadError = ref(false)
 
 const pendingStudents = reactive(new Set())
 
-const exporting   = ref(false)
+const exporting   = ref('')   // 'csv' | 'pdf' | ''
 const exportError = ref('')
 const overrideError = ref('')
 
@@ -168,12 +170,12 @@ async function override(studentId, action) {
   }
 }
 
-async function exportCsv() {
-  exporting.value   = true
+async function exportReport(format) {
+  exporting.value   = format
   exportError.value = ''
   try {
     const response = await api.get(`/lecturer/sessions/${sessionId}/export`, {
-      params: { format: 'csv' },
+      params: { format },
       responseType: 'blob',
     })
     const url    = URL.createObjectURL(response.data)
@@ -181,7 +183,7 @@ async function exportCsv() {
     const disp   = response.headers['content-disposition'] ?? ''
     const match  = disp.match(/filename="?([^";\n]+)"?/)
     anchor.href     = url
-    anchor.download = match ? match[1] : `attendance-session-${sessionId}.csv`
+    anchor.download = match ? match[1] : `attendance-session-${sessionId}.${format}`
     document.body.appendChild(anchor)
     anchor.click()
     document.body.removeChild(anchor)
@@ -189,7 +191,7 @@ async function exportCsv() {
   } catch {
     exportError.value = 'Export failed. Please try again.'
   } finally {
-    exporting.value = false
+    exporting.value = ''
   }
 }
 

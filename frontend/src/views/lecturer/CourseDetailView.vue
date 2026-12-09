@@ -24,6 +24,9 @@
         Sessions
         <span v-if="!sessionsLoading && !sessionsError" class="tab-count">{{ sessions.length }}</span>
       </button>
+      <button class="tab" :class="{ active: activeTab === 'analytics' }" @click="switchToAnalytics">
+        Analytics
+      </button>
     </div>
 
     <div v-if="activeTab === 'students'" class="card">
@@ -137,6 +140,77 @@
     </div>
   </div>
 
+  <div v-if="activeTab === 'analytics'" class="card">
+    <div class="card-header">
+      <h2 class="card-title">Semester Analytics</h2>
+      <span v-if="analyticsData.length > 0" style="font-size: var(--text-sm); color: var(--text-secondary);">
+        {{ lowAttendanceCount }} student{{ lowAttendanceCount !== 1 ? 's' : '' }} below 70%
+      </span>
+    </div>
+
+    <div v-if="analyticsLoading" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
+      <div v-for="n in 5" :key="n" class="skeleton" style="height: 44px;" />
+    </div>
+
+    <div v-else-if="analyticsError" class="card-body">
+      <div class="alert alert-error">
+        Could not load analytics.
+        <button class="btn btn-sm btn-danger-soft" style="margin-left: auto;" @click="fetchAnalytics">Retry</button>
+      </div>
+    </div>
+
+    <div v-else-if="analyticsData.length === 0" class="empty-state">
+      <BarChart2 :size="32" class="empty-state-icon" />
+      <p class="empty-state-title">No data yet</p>
+      <p class="empty-state-body">Start sessions and have students check in to see analytics.</p>
+    </div>
+
+    <div v-else>
+      <div style="padding: 1.25rem 1.5rem;">
+        <canvas ref="chartCanvas" style="max-height: 280px;"></canvas>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Student ID</th>
+              <th>Attended</th>
+              <th>Total Sessions</th>
+              <th>Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in analyticsData" :key="row.studentId" :class="{ 'row-low-attendance': row.lowAttendance }">
+              <td style="font-weight: 500;">
+                {{ row.studentName }}
+                <span v-if="row.lowAttendance" class="badge badge-warning" style="margin-left: 0.5rem; font-size: 0.6rem;">Low</span>
+              </td>
+              <td class="mono">{{ row.studentNumber }}</td>
+              <td>{{ row.sessionsAttended }}</td>
+              <td style="color: var(--text-secondary);">{{ row.totalSessions }}</td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 0.625rem;">
+                  <div class="rate-bar-track">
+                    <div
+                      class="rate-bar-fill"
+                      :class="row.lowAttendance ? 'rate-bar-low' : 'rate-bar-ok'"
+                      :style="{ width: row.attendanceRate + '%' }"
+                    ></div>
+                  </div>
+                  <span style="font-size: var(--text-sm); font-weight: 600; min-width: 42px;">
+                    {{ row.attendanceRate }}%
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="session-modal-title">
       <div class="modal-header">
@@ -168,10 +242,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../../services/api.js'
-import { ChevronLeft, Users, CalendarDays, Plus, X } from 'lucide-vue-next'
+import { ChevronLeft, Users, CalendarDays, Plus, X, BarChart2 } from 'lucide-vue-next'
+import { Chart, BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js'
+
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
 const route  = useRoute()
 const router = useRouter()
@@ -189,10 +266,18 @@ const sessions        = ref([])
 const sessionsLoading = ref(true)
 const sessionsError   = ref(false)
 
-const showModal      = ref(false)
-const modalDate      = ref(todayIso())
+const showModal       = ref(false)
+const modalDate       = ref(todayIso())
 const modalSubmitting = ref(false)
-const modalError     = ref('')
+const modalError      = ref('')
+
+const analyticsData    = ref([])
+const analyticsLoading = ref(false)
+const analyticsError   = ref(false)
+const chartCanvas      = ref(null)
+let chartInstance      = null
+
+const lowAttendanceCount = computed(() => analyticsData.value.filter(r => r.lowAttendance).length)
 
 const maxDate = computed(() => todayIso())
 
@@ -238,6 +323,71 @@ async function fetchSessions() {
     sessions.value = data
   } catch { sessionsError.value = true }
   finally  { sessionsLoading.value = false }
+}
+
+async function fetchAnalytics() {
+  analyticsLoading.value = true
+  analyticsError.value   = false
+  try {
+    const { data } = await api.get(`/lecturer/courses/${courseId}/analytics`)
+    analyticsData.value = data
+    await nextTick()
+    renderChart()
+  } catch {
+    analyticsError.value = true
+  } finally {
+    analyticsLoading.value = false
+  }
+}
+
+function renderChart() {
+  if (!chartCanvas.value || analyticsData.value.length === 0) return
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null }
+
+  const labels = analyticsData.value.map(r => r.studentName.split(' ')[0])
+  const rates  = analyticsData.value.map(r => r.attendanceRate)
+  const colors = analyticsData.value.map(r => r.lowAttendance ? '#f87171' : '#3b82f6')
+
+  chartInstance = new Chart(chartCanvas.value, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Attendance %',
+        data: rates,
+        backgroundColor: colors,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${analyticsData.value[ctx.dataIndex].studentName}: ${ctx.parsed.y}%`
+          }
+        }
+      },
+      scales: {
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { callback: v => v + '%' }
+        }
+      }
+    }
+  })
+}
+
+async function switchToAnalytics() {
+  activeTab.value = 'analytics'
+  if (analyticsData.value.length === 0 && !analyticsLoading.value) {
+    await fetchAnalytics()
+  } else {
+    await nextTick()
+    renderChart()
+  }
 }
 
 function navigateToSession(session) {
@@ -286,4 +436,21 @@ onMounted(() => {
   background: var(--primary-surface);
   color: var(--primary);
 }
+.row-low-attendance td {
+  background: #fff7ed;
+}
+.rate-bar-track {
+  flex: 1;
+  height: 6px;
+  background: var(--border);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.rate-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width 0.3s ease;
+}
+.rate-bar-ok  { background: var(--primary); }
+.rate-bar-low { background: #f87171; }
 </style>

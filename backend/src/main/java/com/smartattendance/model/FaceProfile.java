@@ -26,8 +26,4 @@ public class FaceProfile {
     @Column(columnDefinition = "TEXT")
     private String embeddingJson;
 
-    // Filesystem path to the reference photo relative to the project root.
-    // e.g. "models/faces/B00100001.jpg"
-    @Column
-    private String referenceImagePath;
 }

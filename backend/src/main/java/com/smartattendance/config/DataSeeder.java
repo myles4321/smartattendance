@@ -77,20 +77,16 @@ public class DataSeeder implements CommandLineRunner {
             return;
         }
 
-        List<FaceProfile> profiles = faceProfileRepository.findAll();
+        List<FaceProfile> profiles = faceProfileRepository.findAllWithStudent();
         int computed = 0;
         int skipped  = 0;
 
         for (FaceProfile profile : profiles) {
-            if (profile.getReferenceImagePath() == null || profile.getReferenceImagePath().isBlank()) {
-                skipped++;
-                continue;
-            }
-
-            File imageFile = new File(profile.getReferenceImagePath());
+            String imagePath = "models/faces/" + profile.getStudent().getStudentId() + ".jpg";
+            File imageFile = new File(imagePath);
             if (!imageFile.exists()) {
                 log.debug("Reference image not found for student {} at '{}' — skipping.",
-                        profile.getStudent().getId(), profile.getReferenceImagePath());
+                        profile.getStudent().getId(), imagePath);
                 skipped++;
                 continue;
             }
@@ -254,8 +250,7 @@ public class DataSeeder implements CommandLineRunner {
 
             FaceProfile profile = FaceProfile.builder()
                     .student(student)
-                    .embeddingJson(null)  // populated in Phase 6 when model files are added
-                    .referenceImagePath("models/faces/" + studentId + ".jpg")
+                    .embeddingJson(null)
                     .build();
             faceProfileRepository.save(profile);
         }
